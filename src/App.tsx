@@ -12,7 +12,6 @@ import { Bm25ResultsView } from './components/Bm25ResultsView';
 import { ArticleListView } from './components/ArticleListView';
 import { ArticleReaderView } from './components/ArticleReaderView';
 import { SalviaMark } from './components/SalviaMark';
-import { SalviaStipple } from './components/SalviaStipple';
 
 const BOOKMARKS_KEY = 'intelligence-archive-bookmarks-v1';
 const LANGUAGE_KEY = 'intelligence-archive-lang-v1';
@@ -294,9 +293,6 @@ export default function App() {
                 variant="hero"
               />
             </div>
-
-            {/* Fine monochrome ASCII tile-matrix Salvia centered beneath the search box */}
-            <SalviaStipple className="absolute left-1/2 -translate-x-1/2 top-[65.6vh] z-10 w-[min(64vw,25.2vh)] aspect-[46/44] max-w-[300px] min-w-[165px]" />
           </section>
         )}
 

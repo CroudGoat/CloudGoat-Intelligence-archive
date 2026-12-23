@@ -251,13 +251,6 @@ export function Bm25ResultsView({
                       </p>
                     </button>
 
-                    <div className="pt-1 text-[12px] text-[var(--color-archive-subtle)] flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span>{strings.matchedLabel}:</span>
-                      <span className="font-mono text-[var(--color-archive-muted)]">
-                        {result.matchedTerms.slice(0, 6).join(' · ')}
-                      </span>
-                    </div>
-
                     {/* Per-term BM25 breakdown when inspector is open */}
                     {showScoringPanel && result.breakdown.length > 0 && (
                       <div className="mt-4 pt-3 border-t border-[var(--color-archive-line)] overflow-x-auto">
