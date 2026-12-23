@@ -1,0 +1,6 @@
+{
+  "name": "Intelligence archive",
+  "description": "A bilingual AI, ML, and LLM knowledge archive featuring long-form technical monographs and client-side BM25 search.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

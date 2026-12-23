@@ -1,0 +1,106 @@
+export type Language = 'en' | 'ja';
+
+export type ViewMode = 'home' | 'search' | 'recent' | 'bookmarks' | 'article';
+
+export type ArticleCategory = 'architecture' | 'optimization' | 'sequence-modeling';
+
+export type DiagramId = 'attention-flow' | 'model-merging' | 'h-net-pipeline';
+
+export type ContentBlock =
+  | {
+      type: 'paragraph';
+      text: string;
+    }
+  | {
+      type: 'equation';
+      label?: string;
+      formula: string;
+      caption?: string;
+    }
+  | {
+      type: 'list';
+      ordered?: boolean;
+      items: string[];
+    }
+  | {
+      type: 'table';
+      caption?: string;
+      headers: string[];
+      rows: string[][];
+    }
+  | {
+      type: 'code';
+      language: string;
+      caption?: string;
+      code: string;
+    }
+  | {
+      type: 'diagram';
+      diagramId: DiagramId;
+      caption: string;
+    }
+  | {
+      type: 'note';
+      title: string;
+      text: string;
+    };
+
+export interface ArticleSection {
+  id: string;
+  number: string;
+  heading: string;
+  blocks: ContentBlock[];
+}
+
+export interface ArticleReference {
+  authors: string;
+  year: string;
+  title: string;
+  venue: string;
+  arxiv?: string;
+}
+
+export interface ArticleLocale {
+  title: string;
+  subtitle: string;
+  summary: string;
+  categoryLabel: string;
+  readTime: string;
+  keywords: string[];
+  sections: ArticleSection[];
+  references: ArticleReference[];
+}
+
+export interface Article {
+  id: string;
+  slug: string;
+  category: ArticleCategory;
+  publishedAt: string;
+  updatedAt: string;
+  paperRef: string;
+  authors: string;
+  locales: Record<Language, ArticleLocale>;
+}
+
+export interface Bm25Params {
+  k1: number;
+  b: number;
+}
+
+export interface Bm25TermContribution {
+  term: string;
+  tf: number;
+  docFreq: number;
+  idf: number;
+  contribution: number;
+}
+
+export interface Bm25Result {
+  article: Article;
+  score: number;
+  docLength: number;
+  matchedTerms: string[];
+  snippet: string;
+  snippetHeading?: string;
+  breakdown: Bm25TermContribution[];
+}

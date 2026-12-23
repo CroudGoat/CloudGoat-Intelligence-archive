@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Salvia — Stipple Study</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: #111111;
+        color: #f0efe9;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        overflow: hidden;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      @keyframes salviaSway {
+        0% { transform: rotate(-1.4deg) translateX(-0.3%) scaleY(1); }
+        28% { transform: rotate(0.9deg) translateX(0.2%) scaleY(1.008); }
+        56% { transform: rotate(-0.6deg) translateX(-0.12%) scaleY(0.996); }
+        82% { transform: rotate(1.5deg) translateX(0.32%) scaleY(1.006); }
+        100% { transform: rotate(-1.4deg) translateX(-0.3%) scaleY(1); }
+      }
+      img {
+        width: min(92vw, 960px);
+        max-height: 82vh;
+        object-fit: contain;
+        mix-blend-mode: screen;
+        filter: contrast(1.08) brightness(0.94);
+        transform-origin: 50% 94%;
+        animation: salviaSway 9.5s ease-in-out infinite;
+        user-select: none;
+        pointer-events: none;
+      }
+      a {
+        position: fixed;
+        top: 28px;
+        left: 36px;
+        color: rgba(240, 239, 233, 0.6);
+        text-decoration: none;
+        font-size: 13px;
+      }
+      a:hover { color: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <a href="/">← Back</a>
+    <img src="/src/assets/images/salvia_stipple_wide_1798037292724.jpg" alt="Monochrome stipple botanical illustration of Salvia flowers" />
+  </body>
+</html>
