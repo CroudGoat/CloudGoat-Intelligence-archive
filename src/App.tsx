@@ -40,6 +40,47 @@ function loadInitialBookmarks(): Set<string> {
   return new Set();
 }
 
+const DEFAULT_META = {
+  en: {
+    title: 'Intelligence archive – AI, ML & LLM Knowledge Archive',
+    description:
+      'Explore clear, bilingual technical monographs on AI, ML, and LLM research with fast client-side BM25 search inside Intelligence archive.',
+    locale: 'en_US',
+    altLocale: 'ja_JP',
+  },
+  ja: {
+    title: 'Intelligence archive – AI・ML・LLM ナレッジアーカイブ',
+    description:
+      'AI・機械学習・LLMの研究を専門知識がなくてもわかりやすく解説する日英バイリンガルアーカイブ。高速なBM25検索に対応しています。',
+    locale: 'ja_JP',
+    altLocale: 'en_US',
+  },
+} as const;
+
+function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
+  let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function removeMeta(attr: 'name' | 'property', key: string) {
+  document.head.querySelector(`meta[${attr}="${key}"]`)?.remove();
+}
+
+function upsertCanonical(href: string) {
+  let el = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!el) {
+    el = document.createElement('link');
+    el.setAttribute('rel', 'canonical');
+    document.head.appendChild(el);
+  }
+  el.setAttribute('href', href);
+}
+
 export default function App() {
   const [language, setLanguage] = useState<Language>(loadInitialLanguage);
   const [view, setView] = useState<ViewMode>('home');
@@ -93,6 +134,57 @@ export default function App() {
     activeArticleIndex >= 0 && activeArticleIndex < recentArticles.length - 1
       ? recentArticles[activeArticleIndex + 1]
       : undefined;
+
+  useEffect(() => {
+    const base = DEFAULT_META[language];
+    const origin = window.location.origin;
+    const url = origin + window.location.pathname;
+    const imageUrl = `${origin}/og-image.png`;
+
+    let title: string = base.title;
+    let description: string = base.description;
+    let ogType: 'website' | 'article' = 'website';
+
+    if (view === 'article' && activeArticle) {
+      const loc = activeArticle.locales[language];
+      title = `${loc.title} – ${strings.brand}`;
+      description = (loc.summary || loc.subtitle || base.description).slice(0, 160);
+      ogType = 'article';
+      if (activeArticle.publishedAt) {
+        upsertMeta('property', 'article:published_time', activeArticle.publishedAt);
+      }
+      if (activeArticle.updatedAt) {
+        upsertMeta('property', 'article:modified_time', activeArticle.updatedAt);
+      }
+    } else {
+      removeMeta('property', 'article:published_time');
+      removeMeta('property', 'article:modified_time');
+      if (view === 'recent') {
+        title = `${strings.navRecent} – ${strings.brand}`;
+      } else if (view === 'bookmarks') {
+        title = `${strings.navBookmarks} – ${strings.brand}`;
+      } else if (view === 'search' && committedQuery.trim()) {
+        title = `“${committedQuery.trim()}” – ${strings.brand}`;
+      }
+    }
+
+    document.title = title;
+    upsertCanonical(url);
+    upsertMeta('name', 'description', description);
+    upsertMeta('property', 'og:type', ogType);
+    upsertMeta('property', 'og:site_name', strings.brand);
+    upsertMeta('property', 'og:title', title);
+    upsertMeta('property', 'og:description', description);
+    upsertMeta('property', 'og:url', url);
+    upsertMeta('property', 'og:locale', base.locale);
+    upsertMeta('property', 'og:locale:alternate', base.altLocale);
+    upsertMeta('property', 'og:image', imageUrl);
+    upsertMeta('property', 'og:image:secure_url', imageUrl);
+    upsertMeta('name', 'twitter:card', 'summary_large_image');
+    upsertMeta('name', 'twitter:title', title);
+    upsertMeta('name', 'twitter:description', description);
+    upsertMeta('name', 'twitter:image', imageUrl);
+  }, [view, activeArticle, language, committedQuery, strings.brand, strings.navRecent, strings.navBookmarks]);
 
   const handleToggleBookmark = (id: string) => {
     setBookmarkedIds((prev) => {
