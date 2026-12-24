@@ -242,25 +242,25 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#111111] text-[var(--color-archive-ink)] flex flex-col">
+    <div className="min-h-[100dvh] bg-[#111111] text-[var(--color-archive-ink)] flex flex-col">
       {view === 'home' ? (
         <>
-          {/* Exact top-left coordinates from 1920x1080 reference: left 58px (3.02vw), y1=84px (7.78vh), y2=156px (14.44vh) */}
+          {/* Exact top-left coordinates on desktop from 1920x1080 reference: left 58px (3.02vw), y1=84px (7.5vh) */}
           <nav
             aria-label="Primary navigation"
-            className="fixed left-[3.02vw] top-[7.5vh] z-30 flex flex-col items-start gap-[4.74vh]"
+            className="fixed left-5 top-6 sm:left-[3.02vw] sm:top-[7.5vh] z-30 flex flex-col items-start gap-3.5 sm:gap-[4.74vh]"
           >
             <button
               type="button"
               onClick={handleOpenRecent}
-              className="text-[clamp(14px,1.08vw,22px)] leading-none font-normal tracking-[-0.025em] text-white hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="py-1 sm:py-0 text-[15px] sm:text-[clamp(15px,1.08vw,22px)] leading-none font-normal tracking-[-0.025em] text-white hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               {strings.navRecent}
             </button>
             <button
               type="button"
               onClick={handleOpenBookmarks}
-              className="text-[clamp(14px,1.08vw,22px)] leading-none font-normal tracking-[-0.025em] text-white hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="py-1 sm:py-0 text-[15px] sm:text-[clamp(15px,1.08vw,22px)] leading-none font-normal tracking-[-0.025em] text-white hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               {strings.navBookmarks}
             </button>
@@ -270,13 +270,13 @@ export default function App() {
           <div
             role="group"
             aria-label="Language switcher"
-            className="fixed right-[3.02vw] top-[7.5vh] z-30 flex items-center gap-1.5 text-[11px] leading-none select-none opacity-35 hover:opacity-100 transition-opacity"
+            className="fixed right-5 top-6 sm:right-[3.02vw] sm:top-[7.5vh] z-30 flex items-center gap-1.5 text-[12px] sm:text-[11px] leading-none select-none opacity-75 sm:opacity-35 hover:opacity-100 transition-opacity"
           >
             <button
               type="button"
               onClick={() => setLanguage('en')}
               aria-pressed={language === 'en'}
-              className={`cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`py-1 px-0.5 sm:p-0 cursor-pointer whitespace-nowrap shrink-0 ${
                 language === 'en' ? 'text-white font-semibold' : 'text-white/60 hover:text-white'
               }`}
             >
@@ -287,7 +287,7 @@ export default function App() {
               type="button"
               onClick={() => setLanguage('ja')}
               aria-pressed={language === 'ja'}
-              className={`cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`py-1 px-0.5 sm:p-0 cursor-pointer whitespace-nowrap shrink-0 ${
                 language === 'ja' ? 'text-white font-semibold' : 'text-white/60 hover:text-white'
               }`}
             >
@@ -296,21 +296,22 @@ export default function App() {
           </div>
         </>
       ) : (
-        <header className="sticky top-0 z-30 h-16 px-6 sm:px-10 bg-[#111111]/90 backdrop-blur-md border-b border-[var(--color-archive-line)] flex items-center justify-between gap-6">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 px-4 sm:px-8 lg:px-10 bg-[#111111]/90 backdrop-blur-md border-b border-[var(--color-archive-line)] flex items-center justify-between gap-3 sm:gap-6">
           <button
             type="button"
             onClick={handleGoHome}
-            className="inline-flex items-center gap-2 text-[15px] font-medium tracking-[-0.015em] text-[var(--color-archive-ink)] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label={strings.brand}
+            className="inline-flex items-center gap-2 min-h-[40px] text-[15px] font-medium tracking-[-0.015em] text-[var(--color-archive-ink)] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <SalviaMark className="w-[18px] h-[18px] shrink-0" />
-            <span>{strings.brand}</span>
+            <SalviaMark className="w-[19px] h-[19px] sm:w-[18px] sm:h-[18px] shrink-0" />
+            <span className="hidden sm:inline">{strings.brand}</span>
           </button>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-5 sm:gap-7">
+          <nav aria-label="Primary navigation" className="flex items-center gap-4 sm:gap-7">
             <button
               type="button"
               onClick={handleOpenRecent}
-              className={`text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`py-1.5 text-[13px] sm:text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 view === 'recent'
                   ? 'text-white font-medium underline underline-offset-4 decoration-white/60'
                   : 'text-[var(--color-archive-muted)] hover:text-white'
@@ -321,7 +322,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenBookmarks}
-              className={`text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`py-1.5 text-[13px] sm:text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 view === 'bookmarks'
                   ? 'text-white font-medium underline underline-offset-4 decoration-white/60'
                   : 'text-[var(--color-archive-muted)] hover:text-white'
@@ -368,10 +369,10 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col">
         {view === 'home' && (
-          <section className="relative w-full min-h-screen overflow-hidden">
-            {/* Search box top pinned at exact 48.70% of viewport height (y=526 / 1080) */}
-            <div className="absolute left-1/2 -translate-x-1/2 top-[48.70vh] z-20">
-              <h1 className="absolute bottom-full left-1/2 -translate-x-1/2 mb-[clamp(20px,3.15vh,40px)] whitespace-nowrap text-[clamp(24px,2.08vw,48px)] leading-[1] font-medium tracking-[-0.042em] text-white text-center select-none">
+          <section className="relative w-full min-h-[100dvh] flex flex-col items-center justify-center px-4 pt-24 pb-16 sm:[@media(min-height:560px)]:block sm:[@media(min-height:560px)]:p-0 overflow-hidden">
+            {/* Search box top pinned at exact 48.70% of viewport height on desktop; safely centered on mobile/short viewports */}
+            <div className="relative z-20 flex flex-col items-center w-full sm:w-auto sm:[@media(min-height:560px)]:absolute sm:[@media(min-height:560px)]:left-1/2 sm:[@media(min-height:560px)]:-translate-x-1/2 sm:[@media(min-height:560px)]:top-[48.70vh]">
+              <h1 className="mb-6 sm:[@media(min-height:560px)]:mb-[clamp(20px,3.15vh,40px)] sm:[@media(min-height:560px)]:absolute sm:[@media(min-height:560px)]:bottom-full sm:[@media(min-height:560px)]:left-1/2 sm:[@media(min-height:560px)]:-translate-x-1/2 whitespace-nowrap text-[clamp(26px,6.8vw,34px)] sm:text-[clamp(28px,2.08vw,48px)] leading-[1.08] font-medium tracking-[-0.042em] text-white text-center select-none">
                 {strings.heroTitle}
               </h1>
 

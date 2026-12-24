@@ -4,9 +4,19 @@ export type ViewMode = 'home' | 'search' | 'recent' | 'bookmarks' | 'article';
 
 export type ArticleCategory = 'architecture' | 'optimization' | 'sequence-modeling';
 
-export type DiagramId = 'attention-flow' | 'model-merging' | 'h-net-pipeline';
+export type DiagramId =
+  | 'attention-flow'
+  | 'multi-head-split'
+  | 'model-merging'
+  | 'ties-merging-steps'
+  | 'h-net-pipeline'
+  | 'h-net-routing-smoothing';
 
 export type ContentBlock =
+  | {
+      type: 'subheading';
+      text: string;
+    }
   | {
       type: 'paragraph';
       text: string;

@@ -1,37 +1,121 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Copy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy } from 'lucide-react';
 import type { Article, ContentBlock, Language } from '../types/archive';
 import type { UiStrings } from '../lib/i18n';
 import { ArchitectureDiagram } from './ArchitectureDiagrams';
+import { MathTex } from './MathTex';
 
-/** Safely renders **bold**, *italic*, and `code` as React nodes (no raw HTML injection). */
+/**
+ * Safely renders **bold**, *italic*, `code`, and inline TeX `$...$` as React nodes
+ * without raw HTML injection. Supports nested math/code inside bold and italic.
+ */
+function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let buffer = '';
+  let i = 0;
+
+  const flush = () => {
+    if (buffer) {
+      nodes.push(buffer);
+      buffer = '';
+    }
+  };
+
+  while (i < text.length) {
+    const ch = text[i];
+
+    // Escaped dollar sign `\$`
+    if (ch === '\\' && text[i + 1] === '$') {
+      buffer += '$';
+      i += 2;
+      continue;
+    }
+
+    // Inline code `` `...` ``
+    if (ch === '`') {
+      const end = text.indexOf('`', i + 1);
+      if (end > i + 1) {
+        flush();
+        nodes.push(
+          <code
+            key={`${keyPrefix}-c-${i}`}
+            className="font-mono text-[0.88em] px-1.5 py-0.5 rounded bg-white/[0.07] text-[#f0efe9] break-words"
+          >
+            {text.slice(i + 1, end)}
+          </code>
+        );
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // Inline TeX `$...$` (ignore single `$`, `$$`, or leading/trailing whitespace like `$5 and $10`)
+    if (ch === '$' && text[i + 1] !== '$' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
+      let end = i + 1;
+      while (end < text.length) {
+        if (text[end] === '\\' && end + 1 < text.length) {
+          end += 2;
+          continue;
+        }
+        if (text[end] === '\n') {
+          end = -1;
+          break;
+        }
+        if (text[end] === '$') break;
+        end++;
+      }
+      if (end > i + 1 && end < text.length && !/\s/.test(text[end - 1])) {
+        const expr = text.slice(i + 1, end);
+        flush();
+        nodes.push(<MathTex key={`${keyPrefix}-m-${i}`} tex={expr} displayMode={false} />);
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // Bold `**...**`
+    if (ch === '*' && text[i + 1] === '*') {
+      const end = text.indexOf('**', i + 2);
+      if (end > i + 2) {
+        flush();
+        nodes.push(
+          <strong
+            key={`${keyPrefix}-b-${i}`}
+            className="font-semibold text-[var(--color-archive-ink)]"
+          >
+            {parseInlineNodes(text.slice(i + 2, end), `${keyPrefix}-b-${i}`)}
+          </strong>
+        );
+        i = end + 2;
+        continue;
+      }
+    }
+
+    // Italic `*...*`
+    if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
+      const end = text.indexOf('*', i + 1);
+      if (end > i + 1 && !/\s/.test(text[end - 1])) {
+        flush();
+        nodes.push(
+          <em key={`${keyPrefix}-i-${i}`}>
+            {parseInlineNodes(text.slice(i + 1, end), `${keyPrefix}-i-${i}`)}
+          </em>
+        );
+        i = end + 1;
+        continue;
+      }
+    }
+
+    buffer += ch;
+    i++;
+  }
+
+  flush();
+  return nodes;
+}
+
 function InlineText({ text }: { text: string }) {
-  const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
-  const parts = text.split(tokenRegex);
-  const nodes: ReactNode[] = parts.map((part, idx) => {
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="font-mono text-[0.9em] px-1.5 py-0.5 rounded bg-white/[0.07] text-[#f0efe9]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold text-[var(--color-archive-ink)]">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return <em key={idx}>{part.slice(1, -1)}</em>;
-    }
-    return part;
-  });
-  return <>{nodes}</>;
+  return <>{parseInlineNodes(text, 'r')}</>;
 }
 
 interface ArticleReaderViewProps {
@@ -115,27 +199,32 @@ function RenderBlock({
   language: Language;
 }) {
   switch (block.type) {
+    case 'subheading':
+      return (
+        <h3 className="mt-7 sm:mt-8 mb-2.5 sm:mb-3 text-[16.5px] sm:text-[17.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug">
+          <InlineText text={block.text} />
+        </h3>
+      );
+
     case 'paragraph':
       return (
-        <p className="text-[16px] leading-[1.82] text-[#dfded8] tracking-[0.005em]">
+        <p className="text-[15px] sm:text-[16px] leading-[1.82] text-[#dfded8] tracking-[0.005em] break-words">
           <InlineText text={block.text} />
         </p>
       );
 
     case 'equation':
       return (
-        <figure className="my-7 rounded-[12px] bg-[#151515] border border-[var(--color-archive-line)] px-5 py-5 overflow-x-auto">
+        <figure className="my-6 sm:my-7 rounded-[12px] bg-[#151515] border border-[var(--color-archive-line)] px-4 sm:px-5 py-4 sm:py-5 max-w-full overflow-hidden">
           {block.label && (
-            <div className="text-[11.5px] text-[var(--color-archive-subtle)] mb-2 font-sans">
-              {block.label}
+            <div className="text-[11.5px] text-[var(--color-archive-subtle)] mb-2.5 font-sans">
+              <InlineText text={block.label} />
             </div>
           )}
-          <div className="font-mono text-[14px] sm:text-[15px] text-[#f4f3ee] leading-relaxed whitespace-pre-wrap">
-            {block.formula}
-          </div>
+          <MathTex tex={block.formula} displayMode />
           {block.caption && (
-            <figcaption className="mt-3 text-[12.5px] text-[var(--color-archive-muted)] leading-relaxed">
-              {block.caption}
+            <figcaption className="mt-3 text-[12.5px] text-[var(--color-archive-muted)] leading-relaxed break-words">
+              <InlineText text={block.caption} />
             </figcaption>
           )}
         </figure>
@@ -144,9 +233,9 @@ function RenderBlock({
     case 'list':
       if (block.ordered) {
         return (
-          <ol className="my-5 space-y-3 pl-5 list-decimal text-[15.5px] leading-[1.78] text-[#dfded8] marker:text-[var(--color-archive-subtle)]">
+          <ol className="my-5 space-y-3 pl-5 list-decimal text-[15px] sm:text-[15.5px] leading-[1.78] text-[#dfded8] marker:text-[var(--color-archive-subtle)]">
             {block.items.map((item, idx) => (
-              <li key={idx} className="pl-1">
+              <li key={idx} className="pl-1 break-words">
                 <InlineText text={item} />
               </li>
             ))}
@@ -154,9 +243,9 @@ function RenderBlock({
         );
       }
       return (
-        <ul className="my-5 space-y-3 pl-5 list-disc text-[15.5px] leading-[1.78] text-[#dfded8] marker:text-[var(--color-archive-subtle)]">
+        <ul className="my-5 space-y-3 pl-5 list-disc text-[15px] sm:text-[15.5px] leading-[1.78] text-[#dfded8] marker:text-[var(--color-archive-subtle)]">
           {block.items.map((item, idx) => (
-            <li key={idx} className="pl-1">
+            <li key={idx} className="pl-1 break-words">
               <InlineText text={item} />
             </li>
           ))}
@@ -165,17 +254,17 @@ function RenderBlock({
 
     case 'table':
       return (
-        <figure className="my-7">
+        <figure className="my-6 sm:my-7">
           <div className="overflow-x-auto rounded-[12px] border border-[var(--color-archive-line)]">
-            <table className="w-full text-left text-[13.5px] border-collapse">
+            <table className="w-full min-w-[540px] text-left text-[13px] sm:text-[13.5px] border-collapse">
               <thead>
                 <tr className="bg-[#151515] border-b border-[var(--color-archive-line)]">
                   {block.headers.map((h) => (
                     <th
                       key={h}
-                      className="px-4 py-3 font-medium text-[var(--color-archive-ink)] whitespace-nowrap"
+                      className="px-3.5 sm:px-4 py-3 font-medium text-[var(--color-archive-ink)] whitespace-nowrap"
                     >
-                      {h}
+                      <InlineText text={h} />
                     </th>
                   ))}
                 </tr>
@@ -186,13 +275,13 @@ function RenderBlock({
                     {row.map((cell, cIdx) => (
                       <td
                         key={cIdx}
-                        className={`px-4 py-3 leading-relaxed tabular-nums ${
+                        className={`px-3.5 sm:px-4 py-3 leading-relaxed tabular-nums ${
                           cIdx === 0
-                            ? 'text-[var(--color-archive-ink)] font-medium'
+                            ? 'text-[var(--color-archive-ink)] font-medium whitespace-nowrap'
                             : 'text-[var(--color-archive-muted)]'
                         }`}
                       >
-                        {cell}
+                        <InlineText text={cell} />
                       </td>
                     ))}
                   </tr>
@@ -201,8 +290,8 @@ function RenderBlock({
             </table>
           </div>
           {block.caption && (
-            <figcaption className="mt-2.5 text-[12.5px] text-[var(--color-archive-subtle)]">
-              {block.caption}
+            <figcaption className="mt-2.5 text-[12.5px] text-[var(--color-archive-subtle)] leading-relaxed">
+              <InlineText text={block.caption} />
             </figcaption>
           )}
         </figure>
@@ -220,21 +309,25 @@ function RenderBlock({
 
     case 'diagram':
       return (
-        <figure className="my-8">
-          <ArchitectureDiagram id={block.diagramId} language={language} />
-          <figcaption className="mt-3 text-[12.5px] text-[var(--color-archive-subtle)] leading-relaxed">
-            {block.caption}
+        <figure className="my-7 sm:my-8">
+          <div className="overflow-x-auto rounded-[14px] -mx-1 px-1 sm:mx-0 sm:px-0">
+            <div className="min-w-[560px] sm:min-w-0">
+              <ArchitectureDiagram id={block.diagramId} language={language} />
+            </div>
+          </div>
+          <figcaption className="mt-3 text-[12.5px] text-[var(--color-archive-subtle)] leading-relaxed break-words">
+            <InlineText text={block.caption} />
           </figcaption>
         </figure>
       );
 
     case 'note':
       return (
-        <aside className="my-7 rounded-[12px] bg-[#151515] border border-[var(--color-archive-line)] px-5 py-4 space-y-1.5">
+        <aside className="my-6 sm:my-7 rounded-[12px] bg-[#151515] border border-[var(--color-archive-line)] px-4 sm:px-5 py-4 space-y-1.5">
           <div className="text-[13px] font-semibold text-[var(--color-archive-ink)]">
-            {block.title}
+            <InlineText text={block.title} />
           </div>
-          <p className="text-[14.5px] leading-[1.75] text-[var(--color-archive-muted)]">
+          <p className="text-[14px] sm:text-[14.5px] leading-[1.78] text-[var(--color-archive-muted)] break-words">
             <InlineText text={block.text} />
           </p>
         </aside>
@@ -303,21 +396,21 @@ export function ArticleReaderView({
         />
       </div>
 
-      <div className="w-full max-w-[1100px] mx-auto px-6 sm:px-8 pt-10 pb-28 animate-archive-in">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,680px)_240px] gap-12 lg:gap-16 justify-center">
+      <div className="w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-20 sm:pb-28 animate-archive-in">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,680px)_240px] gap-10 lg:gap-16 justify-center">
           {/* Main reading column */}
           <article className="min-w-0">
             <button
               type="button"
               onClick={onBackToRecent}
-              className="mb-8 inline-flex items-center gap-1.5 text-[13px] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] transition-colors cursor-pointer"
+              className="mb-6 sm:mb-8 inline-flex items-center gap-1.5 min-h-[36px] text-[13px] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{strings.navRecent}</span>
             </button>
 
-            <header className="pb-10 border-b border-[var(--color-archive-line)]">
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <header className="pb-8 sm:pb-10 border-b border-[var(--color-archive-line)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[var(--color-archive-muted)] tabular-nums">
                   <span>{loc.categoryLabel}</span>
                   <span aria-hidden="true" className="text-[var(--color-archive-subtle)]">·</span>
@@ -327,7 +420,7 @@ export function ArticleReaderView({
                 <button
                   type="button"
                   onClick={onToggleBookmark}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isBookmarked
                       ? 'bg-[var(--color-archive-ink)] text-[#0e0e0e] border-transparent font-medium'
                       : 'border-[var(--color-archive-line-strong)] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] hover:border-white/30'
@@ -338,25 +431,54 @@ export function ArticleReaderView({
                 </button>
               </div>
 
-              <h1 className="text-[34px] sm:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.14] [text-wrap:balance]">
+              <h1 className="text-[28px] sm:text-[36px] lg:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.16] [text-wrap:balance]">
                 {loc.title}
               </h1>
 
-              <p className="mt-4 text-[17.5px] text-[var(--color-archive-muted)] leading-[1.6] max-w-[58ch]">
+              <p className="mt-3.5 sm:mt-4 text-[15.5px] sm:text-[17.5px] text-[var(--color-archive-muted)] leading-[1.65] max-w-[58ch]">
                 {loc.subtitle}
               </p>
 
-              <div className="mt-6 text-[12.5px] text-[var(--color-archive-subtle)] font-mono">
+              <div className="mt-5 sm:mt-6 text-[12px] sm:text-[12.5px] text-[var(--color-archive-subtle)] font-mono break-words">
                 {article.paperRef}
               </div>
             </header>
 
+            {/* Mobile & Tablet collapsible Table of Contents */}
+            <details className="lg:hidden mt-6 rounded-[12px] bg-[#151515] border border-[var(--color-archive-line)] group">
+              <summary className="px-4 py-3 text-[13px] font-medium text-[var(--color-archive-ink)] flex items-center justify-between cursor-pointer list-none select-none min-h-[44px]">
+                <span>{strings.contentsLabel}</span>
+                <ChevronDown className="w-4 h-4 text-[var(--color-archive-muted)] transition-transform duration-150 group-open:rotate-180" />
+              </summary>
+              <nav
+                aria-label={strings.contentsLabel}
+                className="px-4 pb-4 pt-1 border-t border-[var(--color-archive-line)] space-y-1"
+              >
+                {loc.sections.map((section) => (
+                  <a
+                    key={section.id}
+                    href={`#${section.id}`}
+                    className={`flex items-baseline gap-2.5 py-2 text-[13.5px] leading-snug transition-colors ${
+                      activeSectionId === section.id
+                        ? 'text-[var(--color-archive-ink)] font-medium'
+                        : 'text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)]'
+                    }`}
+                  >
+                    <span className="font-mono text-[11px] text-[var(--color-archive-subtle)] tabular-nums shrink-0">
+                      {section.number}
+                    </span>
+                    <span>{section.heading}</span>
+                  </a>
+                ))}
+              </nav>
+            </details>
+
             {/* Sections */}
-            <div className="pt-10 space-y-14">
+            <div className="pt-8 sm:pt-10 space-y-12 sm:space-y-14">
               {loc.sections.map((section) => (
-                <section key={section.id} id={section.id} className="scroll-mt-24 space-y-5">
-                  <h2 className="text-[22px] sm:text-[24px] font-semibold tracking-[-0.015em] text-[var(--color-archive-ink)] leading-snug">
-                    <span className="font-mono text-[15px] text-[var(--color-archive-subtle)] mr-3 tabular-nums font-normal">
+                <section key={section.id} id={section.id} className="scroll-mt-20 sm:scroll-mt-24 space-y-4 sm:space-y-5">
+                  <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.015em] text-[var(--color-archive-ink)] leading-snug">
+                    <span className="font-mono text-[13.5px] sm:text-[15px] text-[var(--color-archive-subtle)] mr-2.5 sm:mr-3 tabular-nums font-normal">
                       {section.number}.
                     </span>
                     {section.heading}

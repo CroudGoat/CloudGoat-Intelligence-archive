@@ -108,7 +108,7 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     brand: 'Intelligence archive',
     navRecent: 'Recent Updates',
     navBookmarks: 'Bookmarks',
-    heroTitle: 'Dive into Intelligence',
+    heroTitle: '知恵の彼方へ',
     searchPlaceholder: '何を探していますか？',
     searchButtonLabel: 'BM25で記事を検索',
     clearSearch: 'クリア',

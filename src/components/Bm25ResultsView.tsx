@@ -69,8 +69,8 @@ export function Bm25ResultsView({
     bm25Params.b === DEFAULT_BM25_PARAMS.b;
 
   return (
-    <div className="w-full max-w-[780px] mx-auto px-6 sm:px-8 pt-10 pb-24 animate-archive-in">
-      <div className="mb-8">
+    <div className="w-full max-w-[780px] mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-20 sm:pb-24 animate-archive-in">
+      <div className="mb-6 sm:mb-8">
         <SearchBox
           value={query}
           onChange={onQueryChange}
@@ -211,8 +211,8 @@ export function Bm25ResultsView({
             const loc = result.article.locales[language];
             const isSaved = bookmarkedIds.has(result.article.id);
             return (
-              <article key={result.article.id} className="py-8 group">
-                <div className="flex items-start justify-between gap-4">
+              <article key={result.article.id} className="py-6 sm:py-8 group">
+                <div className="flex items-start justify-between gap-3 sm:gap-4">
                   <div className="min-w-0 flex-1 space-y-2.5">
                     {/* Unboxed typographic metadata line */}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[var(--color-archive-muted)] tabular-nums">
@@ -230,14 +230,14 @@ export function Bm25ResultsView({
                       onClick={() => onOpenArticle(result.article.slug)}
                       className="text-left block w-full cursor-pointer"
                     >
-                      <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-[var(--color-archive-ink)] group-hover:text-white transition-colors leading-snug">
+                      <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.015em] text-[var(--color-archive-ink)] group-hover:text-white transition-colors leading-snug break-words">
                         <HighlightedText
                           text={loc.title}
                           terms={result.matchedTerms}
                           rawQuery={query}
                         />
                       </h2>
-                      <p className="mt-1.5 text-[14.5px] text-[var(--color-archive-muted)] leading-relaxed">
+                      <p className="mt-1.5 text-[14px] sm:text-[14.5px] text-[var(--color-archive-muted)] leading-relaxed break-words">
                         {result.snippetHeading && result.snippetHeading !== loc.title && (
                           <span className="text-[var(--color-archive-subtle)] mr-2">
                             {result.snippetHeading} —
@@ -257,7 +257,7 @@ export function Bm25ResultsView({
                         <div className="text-[11.5px] text-[var(--color-archive-subtle)] mb-2 font-mono tabular-nums">
                           {strings.docLengthLabel}: {result.docLength}
                         </div>
-                        <table className="w-full max-w-[460px] text-left font-mono text-[12px] tabular-nums">
+                        <table className="w-full min-w-[340px] max-w-[460px] text-left font-mono text-[12px] tabular-nums">
                           <thead>
                             <tr className="text-[var(--color-archive-subtle)] border-b border-[var(--color-archive-line)]">
                               <th className="py-1.5 pr-4 font-normal">{strings.tableTerm}</th>
@@ -290,7 +290,7 @@ export function Bm25ResultsView({
                     onClick={() => onToggleBookmark(result.article.id)}
                     aria-label={isSaved ? strings.removeBookmark : strings.saveBookmark}
                     title={isSaved ? strings.savedBookmark : strings.saveBookmark}
-                    className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`shrink-0 w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       isSaved
                         ? 'text-[var(--color-archive-ink)] hover:bg-white/10'
                         : 'text-[var(--color-archive-subtle)] hover:text-[var(--color-archive-ink)] hover:bg-white/8'

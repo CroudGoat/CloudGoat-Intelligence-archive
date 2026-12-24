@@ -6,7 +6,7 @@ import type {
   ContentBlock,
   Language,
 } from '../types/archive';
-import { stripInlineMarkdown } from './markdownParser';
+import { stripInlineMarkdown, stripTexToPlain } from './markdownParser';
 
 export const DEFAULT_BM25_PARAMS: Bm25Params = {
   k1: 1.5,
@@ -183,20 +183,32 @@ export function tokenizeQuery(raw: string): string[] {
 
 function blockToText(block: ContentBlock): string {
   switch (block.type) {
+    case 'subheading':
+      return stripInlineMarkdown(block.text);
     case 'paragraph':
       return stripInlineMarkdown(block.text);
     case 'equation':
-      return [block.label, block.formula, block.caption].filter(Boolean).join(' ');
+      return [
+        block.label,
+        stripTexToPlain(block.formula),
+        block.caption ? stripInlineMarkdown(block.caption) : undefined,
+      ]
+        .filter(Boolean)
+        .join(' ');
     case 'list':
       return block.items.map(stripInlineMarkdown).join(' ');
     case 'table':
-      return [block.caption, block.headers.join(' '), block.rows.map((r) => r.join(' ')).join(' ')]
+      return [
+        block.caption ? stripInlineMarkdown(block.caption) : undefined,
+        block.headers.map(stripInlineMarkdown).join(' '),
+        block.rows.map((r) => r.map(stripInlineMarkdown).join(' ')).join(' '),
+      ]
         .filter(Boolean)
         .join(' ');
     case 'code':
       return [block.caption, block.code].filter(Boolean).join(' ');
     case 'diagram':
-      return block.caption;
+      return stripInlineMarkdown(block.caption);
     case 'note':
       return `${block.title} ${stripInlineMarkdown(block.text)}`;
   }

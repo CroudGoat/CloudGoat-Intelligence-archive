@@ -28,19 +28,76 @@ const VALID_CATEGORIES = new Set<ArticleCategory>([
 
 const VALID_DIAGRAMS = new Set<DiagramId>([
   'attention-flow',
+  'multi-head-split',
   'model-merging',
+  'ties-merging-steps',
   'h-net-pipeline',
+  'h-net-routing-smoothing',
 ]);
 
 /**
- * Strips light inline markdown markers (**bold**, *italic*, `code`)
+ * Converts a light TeX expression to clean plain text for BM25 search indexing
+ * and search result snippets.
+ */
+export function stripTexToPlain(tex: string): string {
+  let out = tex
+    .replace(/\\(?:left|right|big|Big|bigg|Bigg)\b/g, '')
+    .replace(/\\(?:quad|qquad|,|;|!|:)/g, ' ')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\times/g, '×')
+    .replace(/\\top/g, 'ᵀ')
+    .replace(/\\in\b/g, '∈')
+    .replace(/\\le\b|\\leq\b/g, '≤')
+    .replace(/\\ge\b|\\geq\b/g, '≥')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\\gg\b/g, '≫')
+    .replace(/\\infty\b/g, '∞')
+    .replace(/\\sum\b/g, '∑')
+    .replace(/\\odot\b/g, '⊙')
+    .replace(/\\sim\b/g, '~')
+    .replace(/\\partial\b/g, '∂')
+    .replace(/\\parallel\b|\\\|/g, '‖')
+    .replace(/\\alpha(?![a-zA-Z])/g, 'α')
+    .replace(/\\beta(?![a-zA-Z])/g, 'β')
+    .replace(/\\gamma(?![a-zA-Z])/g, 'γ')
+    .replace(/\\delta(?![a-zA-Z])/g, 'δ')
+    .replace(/\\(?:varepsilon|epsilon)(?![a-zA-Z])/g, 'ε')
+    .replace(/\\theta(?![a-zA-Z])/g, 'θ')
+    .replace(/\\lambda(?![a-zA-Z])/g, 'λ')
+    .replace(/\\sigma(?![a-zA-Z])/g, 'σ')
+    .replace(/\\tau(?![a-zA-Z])/g, 'τ')
+    .replace(/\\omega(?![a-zA-Z])/g, 'ω')
+    .replace(/\\Omega(?![a-zA-Z])/g, 'Ω')
+    .replace(/\\begin\{[a-z*]+\}|\\end\{[a-z*]+\}/g, ' ')
+    .replace(/\\\\/g, ' ');
+
+  for (let pass = 0; pass < 3; pass++) {
+    out = out
+      .replace(/\\sqrt\{([^{}]*)\}/g, '√$1')
+      .replace(/\\operatorname\{([^{}]*)\}/g, '$1')
+      .replace(/\\(?:text|mathrm|mathbf|mathit|mathbb|mathcal|boldsymbol)\{([^{}]*)\}/g, '$1')
+      .replace(/\\(?:hat|bar|tilde|vec|overline)\{([^{}]*)\}/g, '$1')
+      .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)');
+  }
+
+  return out
+    .replace(/[&{}]/g, '')
+    .replace(/\\([a-zA-Z]+)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Strips light inline markdown markers (**bold**, *italic*, `code`, $tex$)
  * so BM25 indexing and search snippets stay clean plain text.
  */
 export function stripInlineMarkdown(text: string): string {
   return text
     .replace(/`([^`]+)`/g, '$1')
+    .replace(/\$([^$\n]+)\$/g, (_, expr: string) => stripTexToPlain(expr))
     .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1');
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\\\$/g, '$');
 }
 
 function unquote(val: string): string {
@@ -213,6 +270,7 @@ function isBlockStart(line: string): boolean {
   const trimmed = line.trim();
   return (
     trimmed.startsWith('## ') ||
+    trimmed.startsWith('### ') ||
     trimmed.startsWith('```') ||
     trimmed.startsWith('$$') ||
     trimmed.startsWith(':::note') ||
@@ -264,6 +322,16 @@ function parseBody(body: string): ArticleSection[] {
       continue;
     }
 
+    // Subheading: `### Subheading`
+    if (trimmed.startsWith('### ')) {
+      ensureSection().blocks.push({
+        type: 'subheading',
+        text: trimmed.slice(4).trim(),
+      });
+      i++;
+      continue;
+    }
+
     // Fenced code block: ```python caption="..."
     if (trimmed.startsWith('```')) {
       const rest = trimmed.slice(3).trim();
@@ -286,20 +354,33 @@ function parseBody(body: string): ArticleSection[] {
       continue;
     }
 
-    // Equation block: $$ label="..." caption="..." ... $$
+    // Equation block: $$ label="..." caption="..." ... $$ (or single-line $$ expr $$)
     if (trimmed.startsWith('$$')) {
       const rest = trimmed.slice(2).trim();
-      const attrs = parseAttributes(rest);
-      const eqLines: string[] = [];
-      i++;
-      while (i < lines.length && lines[i].trim() !== '$$') {
-        eqLines.push(lines[i]);
+      const singleLineEnd = rest.endsWith('$$') && rest.length >= 2;
+
+      let label: string | undefined;
+      let caption: string | undefined;
+      let formula = '';
+
+      if (singleLineEnd) {
+        formula = rest.slice(0, -2).trim();
         i++;
+      } else {
+        const attrs = parseAttributes(rest);
+        label = attrs.label;
+        caption = attrs.caption;
+        const eqLines: string[] = [];
+        i++;
+        while (i < lines.length && lines[i].trim() !== '$$') {
+          eqLines.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++; // skip closing $$
+        formula = eqLines.join('\n').trim();
       }
-      if (i < lines.length) i++; // skip closing $$
 
       // Allow optional `caption: ...` line immediately following equation block
-      let caption = attrs.caption;
       if (!caption && i < lines.length && lines[i].trim().toLowerCase().startsWith('caption:')) {
         caption = lines[i].trim().slice(8).trim();
         i++;
@@ -307,8 +388,8 @@ function parseBody(body: string): ArticleSection[] {
 
       ensureSection().blocks.push({
         type: 'equation',
-        label: attrs.label,
-        formula: eqLines.join('\n').trim(),
+        label,
+        formula,
         caption,
       });
       continue;

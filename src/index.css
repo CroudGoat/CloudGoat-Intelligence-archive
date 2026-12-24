@@ -134,6 +134,54 @@ input[type="range"].archive-slider::-moz-range-thumb {
   will-change: transform;
 }
 
+/* KaTeX dark archive integration & responsive math overflow */
+.katex {
+  color: #f4f3ee;
+  font-size: 1.04em;
+  text-rendering: auto;
+}
+
+.tex-inline .katex {
+  font-size: 1.01em;
+}
+
+.tex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 0.25rem;
+}
+
+.tex-display .katex-display {
+  margin: 0.15rem 0;
+  text-align: left;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.2rem;
+}
+
+.tex-display .katex-display > .katex {
+  font-size: 0.98em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .tex-display .katex-display > .katex {
+    font-size: 1.06em;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

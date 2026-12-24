@@ -60,7 +60,7 @@ export function SearchBox({
       <form
         onSubmit={handleFormSubmit}
         role="search"
-        className="w-full max-w-[680px] bg-[#e1e1e1] rounded-[18px] px-5 py-2.5 flex items-center gap-3 transition-shadow duration-150 focus-within:ring-1 focus-within:ring-white/30"
+        className="w-full max-w-[680px] bg-[#e1e1e1] rounded-[16px] sm:rounded-[18px] px-4 sm:px-5 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3 transition-shadow duration-150 focus-within:ring-1 focus-within:ring-white/30"
       >
         <input
           ref={(el) => {
@@ -72,14 +72,14 @@ export function SearchBox({
           placeholder={placeholder}
           aria-label={placeholder}
           autoFocus={autoFocus}
-          className="flex-1 min-w-0 bg-transparent text-[15px] text-[#111111] placeholder:text-[#595959] outline-none"
+          className="flex-1 min-w-0 bg-transparent text-[16px] sm:text-[15px] text-[#111111] placeholder:text-[#595959] outline-none"
         />
         {value.trim().length > 0 && (
           <button
             type="button"
             onClick={handleClear}
             aria-label={clearLabel}
-            className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-[#595959] hover:text-[#111111] hover:bg-black/8 transition-colors cursor-pointer"
+            className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[#595959] hover:text-[#111111] hover:bg-black/8 transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -87,7 +87,7 @@ export function SearchBox({
         <button
           type="submit"
           aria-label={submitLabel}
-          className="shrink-0 h-[31px] w-[50px] rounded-full bg-[#111111] text-white flex items-center justify-center hover:bg-[#222222] active:scale-[0.97] transition-all duration-150 cursor-pointer"
+          className="shrink-0 h-[34px] w-[52px] rounded-full bg-[#111111] text-white flex items-center justify-center hover:bg-[#222222] active:scale-[0.97] transition-all duration-150 cursor-pointer"
         >
           <FlareStar className="w-[24px] h-[21px]" />
         </button>
@@ -106,7 +106,7 @@ export function SearchBox({
     <form
       onSubmit={handleFormSubmit}
       role="search"
-      className="relative w-[min(90vw,44.27vw)] h-[74px] sm:h-auto sm:aspect-[850/97] bg-[#e1e1e1] rounded-[clamp(14px,1.09vw,24px)]"
+      className="relative w-[min(92vw,580px)] lg:w-[min(85vw,44.27vw)] lg:min-w-[540px] lg:max-w-[850px] h-[92px] sm:h-auto sm:min-h-[82px] sm:aspect-[850/97] bg-[#e1e1e1] rounded-[18px] sm:rounded-[clamp(16px,1.09vw,24px)]"
     >
       <textarea
         ref={(el) => {
@@ -118,12 +118,12 @@ export function SearchBox({
         placeholder={placeholder}
         aria-label={placeholder}
         autoFocus={autoFocus}
-        className="absolute inset-0 w-full h-full resize-none bg-transparent outline-none text-[#111111] placeholder:text-[#595959] pt-[clamp(11px,0.82vw,20px)] pl-[clamp(12px,0.99vw,24px)] pr-[clamp(60px,4.5vw,92px)] pb-[clamp(10px,0.6vw,16px)] text-[clamp(13px,0.98vw,21px)] leading-[1.2] tracking-[-0.015em]"
+        className="absolute inset-0 w-full h-full resize-none bg-transparent outline-none text-[#111111] placeholder:text-[#595959] pt-3.5 sm:pt-[clamp(12px,0.82vw,20px)] pl-4 sm:pl-[clamp(14px,0.99vw,24px)] pr-[76px] sm:pr-[clamp(66px,4.5vw,92px)] pb-3 sm:pb-[clamp(10px,0.6vw,16px)] text-[16px] sm:text-[clamp(14px,0.98vw,21px)] leading-[1.25] tracking-[-0.015em]"
       />
       <button
         type="submit"
         aria-label={submitLabel}
-        className="absolute right-[clamp(9px,0.73vw,18px)] bottom-[clamp(8px,0.57vw,14px)] w-[clamp(42px,3.125vw,76px)] h-[clamp(26px,1.93vw,46px)] rounded-full bg-[#111111] text-white flex items-center justify-center hover:bg-[#1e1e1e] active:scale-[0.97] transition-all duration-150 cursor-pointer"
+        className="absolute right-3 bottom-2.5 sm:right-[clamp(9px,0.73vw,18px)] sm:bottom-[clamp(8px,0.57vw,14px)] w-[52px] h-[34px] sm:w-[clamp(48px,3.125vw,76px)] sm:h-[clamp(30px,1.93vw,46px)] rounded-full bg-[#111111] text-white flex items-center justify-center hover:bg-[#1e1e1e] active:scale-[0.97] transition-all duration-150 cursor-pointer"
       >
         <FlareStar className="w-[53%] h-[68%]" />
       </button>

@@ -7,8 +7,8 @@ updatedAt: 2026-12-23
 paperRef: "Vaswani et al. (2017) · arXiv:1706.03762"
 authors: "Ashish Vaswani, Noam Shazeer, Niki Parmar et al."
 title: "Attention Is All You Need"
-subtitle: "The paper that moved past reading one word at a time and laid the foundation for modern AI."
-summary: "Before 2017, language models had to read sentences step by step, which made long passages easy to forget and slowed GPU training to a crawl. Attention Is All You Need proposed the Transformer—replacing step-by-step recurrence with self-attention so every word can look at every other word in parallel. That shift unlocked faster training, stronger long-range understanding, and the era of large language models."
+subtitle: "The Transformer architecture—complete with variance proofs, matrix shapes, positional rotations, and modern LLM upgrades."
+summary: "Before 2017, language models read text strictly one word at a time, which slowed GPU training and made long passages hard to remember. Attention Is All You Need replaced step-by-step recurrence with the Transformer, allowing every token to inspect every other token in parallel via self-attention. This guide walks through the full math—tensor dimensions, the √d_k variance proof, causal masking, Multi-Head scaling, sinusoidal rotation matrices, RoPE, and today’s LLM refinements."
 categoryLabel: "Architecture"
 keywords:
   - attention is all you need
@@ -17,11 +17,14 @@ keywords:
   - scaled dot-product attention
   - multi-head attention
   - softmax
+  - causal mask
   - positional encoding
   - query key value
   - qkv
   - scaling
   - rope
+  - swiglu
+  - rmsnorm
   - flashattention
 references:
   - "A. Vaswani et al. | 2017 | Attention Is All You Need | NeurIPS 2017 | arXiv:1706.03762"
@@ -29,104 +32,125 @@ references:
   - "T. Dao et al. | 2022 | FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness | NeurIPS 2022 | arXiv:2205.14135"
 ---
 
-## 01. Why Were Older Models (RNNs) Stuck in Traffic? {#recurrence-bottleneck}
+## 01. Why Were Older Models (RNNs) Stuck? {#recurrence-bottleneck}
 
-Before 2017, translation and text-generation models mostly relied on recurrent neural networks (RNNs) like LSTMs and GRUs. They worked like someone reading a book one word at a time while continuously updating a small notepad.
+Before 2017, sequence transduction systems relied on recurrent neural networks (RNNs) such as LSTMs and GRUs. Each hidden state $h_t$ depended strictly on $h_{t-1}$ and the current input $x_t$—like reading a book word by word while rewriting a small notepad.
 
-So what was the catch? Two bottlenecks got in the way. First, because step `t` had to wait for step `t−1` to finish, GPUs could not easily process a sentence in parallel. Second, connecting two distant words required passing signals through `O(n)` sequential steps, making long-range dependencies surprisingly hard to retain.
+That setup created two severe bottlenecks:
 
-## 02. What Did the Transformer Propose—and Improve? {#scaled-dot-product}
+1. **Sequential bottleneck ($O(n)$ ops)**: Because step $t$ had to wait for step $t-1$, a 1,000-token sentence forced 1,000 serial steps, leaving thousands of GPU cores idle during training.
+2. **Long-range path bottleneck ($O(n)$ path length)**: Connecting two distant tokens meant pushing signals and gradients across $n$ sequential state updates, inviting compression loss and vanishing gradients.
 
-The Transformer made a bold bet: **drop both recurrence and convolution completely, and let self-attention connect every token directly to every other token.**
+## 02. What Did the Transformer Propose—and Prove? {#scaled-dot-product}
 
-Think of it less like passing a message down a long relay line, and more like spreading the whole page out on a desk so you can see how every phrase relates to every other phrase at once. That change improved two fundamental things: sequential operations dropped to `O(1)` for massive GPU parallelism, and distant words could communicate in a single hop.
+The Transformer dropped both recurrence and convolution entirely, pairing **self-attention** with position-wise feed-forward blocks. Instead of relaying information word by word, every token attends directly to every other token in $O(1)$ sequential operations and $O(1)$ path length.
 
-Inside **Scaled Dot-Product Attention**, every token takes on three roles: a **Query (`Q`)** asking what it needs, a **Key (`K`)** advertising what it holds, and a **Value (`V`)** carrying the actual content. It behaves much like searching a library—comparing your search query against book labels and taking a weighted summary of the best matches.
+### Exact Scaled Dot-Product Attention & Matrix Dimensions
+Given query length $n$, key/value length $m$ ($m = n$ in self-attention), key dimension $d_k$, and value dimension $d_v$, we have $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{m \times d_k}$, and $V \in \mathbb{R}^{m \times d_v}$. Like matching a search query ($Q$) against book labels ($K$) to read a weighted blend of contents ($V$):
 
-$$ label="Scaled Dot-Product Attention"
-Attention(Q, K, V) = softmax( (Q · Kᵀ) / √d_k ) · V
+$$ label="Scaled Dot-Product Attention with Causal Mask"
+\begin{aligned}
+S &= \frac{Q K^{\top}}{\sqrt{d_k}} + M \;\in \mathbb{R}^{n \times m} \\
+A_{ij} &= \operatorname{softmax}(S_i)_j = \frac{\exp(S_{ij})}{\sum_{l=1}^{m} \exp(S_{il})} \\
+\operatorname{Attention}(Q, K, V) &= A V \;\in \mathbb{R}^{n \times d_v}
+\end{aligned}
 $$
-caption: In autoregressive decoders, an upper-triangular causal mask fills future positions with −∞ before softmax so the model cannot peek ahead.
+caption: For causal decoding, mask $M_{ij} = 0$ when $j \le i$ and $-\infty$ when $j > i$. Because $\exp(-\infty) = 0$, future positions receive strictly zero weight.
 
-:::note Why divide by √d_k?
-That `1 / √d_k` term looks intimidating, but the intuition is simple. When `q` and `k` have large dimension `d_k` (say 64 or 128), their dot products swing wildly in magnitude, pushing softmax into flat corners where gradients nearly vanish. Dividing by `√d_k` keeps the variance calm and training steady.
+:::note Why divide by $\sqrt{d_k}$? (Variance Proof)
+Suppose components $q_r, k_r$ are independent with mean $0$ and variance $1$. Each product satisfies $\mathbb{E}[q_r k_r] = 0$ and $\operatorname{Var}(q_r k_r) = \mathbb{E}[q_r^2]\mathbb{E}[k_r^2] = 1$. Summing across $d_k$ terms gives **$\operatorname{Var}(q \cdot k) = d_k$** (standard deviation $\sqrt{d_k}$). At $d_k = 64$, logits routinely swing to $\pm 20$, saturating softmax where outputs flatten near $0$ or $1$ and derivatives $A_{ij}(\delta_{jk} - A_{ik})$ vanish. Scaling by **$1 / \sqrt{d_k}$ restores $\operatorname{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = 1$**, keeping gradients alive and balanced.
 :::
 
 :::diagram attention-flow
-Fig. 1 — Scaled Dot-Product Attention inside a Multi-Head block. Projections feed parallel heads, scaled similarity scores pass through masking and softmax, and concatenated outputs project back through W^O.
+Fig. 1 — Scaled Dot-Product Attention dataflow. Projections $Q$ and $K$ compute similarity scores $Q K^{\top}$, scale by $1/\sqrt{d_k}$, apply optional causal masking and softmax normalization into weights $A$, and multiply by $V$.
 :::
 
-## 03. Looking from Multiple Angles: Multi-Head Attention {#multi-head-attention}
+## 03. Multi-Head Attention & Representation Subspaces {#multi-head-attention}
 
-When you read a sentence, you rarely track just one relationship at a time. You notice grammar, figure out what a pronoun refers to, and pick up tone all at once. Using only one attention distribution forces all of those clues to blend together.
+A single attention distribution averages together syntax, coreference, and local context into one set of weights. **Multi-Head Attention** splits $d_{\mathrm{model}}$ into $h$ parallel heads ($d_{\mathrm{model}} = 512, h = 8 \Rightarrow d_k = d_v = 64$ in the original base model) so distinct heads specialize in distinct relationships simultaneously:
 
-**Multi-Head Attention** avoids that bottleneck by splitting the model dimension `d_model` into `h` parallel heads of size `d_k = d_v = d_model / h`. Picture a small team of readers each watching for a different clue and combining their notes at the end—at nearly the same compute cost as a single head.
-
-$$ label="Multi-Head Projection"
-MultiHead(Q, K, V) = Concat(head_1, …, head_h) · W^O,   head_i = Attention(Q W_i^Q, K W_i^K, V W_i^V)
+$$ label="Multi-Head Attention & Weight Shapes"
+\begin{aligned}
+\mathrm{head}_i &= \operatorname{Attention}\!\left(Q W_i^Q,\; K W_i^K,\; V W_i^V\right) \;\in \mathbb{R}^{n \times d_v} \\
+\operatorname{MultiHead}(Q, K, V) &= \operatorname{Concat}(\mathrm{head}_1, \ldots, \mathrm{head}_h)\, W^O \;\in \mathbb{R}^{n \times d_{\mathrm{model}}} \\
+W_i^Q, W_i^K &\in \mathbb{R}^{d_{\mathrm{model}} \times d_k}, \quad W_i^V \in \mathbb{R}^{d_{\mathrm{model}} \times d_v}, \quad W^O \in \mathbb{R}^{(h d_v) \times d_{\mathrm{model}}}
+\end{aligned}
 $$
-caption: The original base Transformer used d_model = 512 with h = 8 heads (d_k = 64).
+caption: Because each head uses $d_k = d_{\mathrm{model}} / h$, total FLOPs $h \cdot O(n^2 d_k) = O(n^2 d_{\mathrm{model}})$ match a single full-width head.
 
-```python caption="Minimal causal Multi-Head Self-Attention module"
-class MultiHeadSelfAttention(nn.Module):
-    def __init__(self, d_model=512, num_heads=8):
-        super().__init__()
-        self.h = num_heads
-        self.d_k = d_model // num_heads
-        self.qkv = nn.Linear(d_model, d_model * 3, bias=False)
-        self.out = nn.Linear(d_model, d_model, bias=False)
+:::diagram multi-head-split
+Fig. 2 — Tensor flow through Multi-Head Attention: input $X$ ($[B, T, 512]$) splits across 8 parallel heads of size $d_k = 64$, masks future positions ($j > i$) with $-\infty$ in the $T \times T$ causal matrix, then concatenates and projects through $W^O$ back to $[B, T, 512]$.
+:::
 
-    def forward(self, x, causal=True):
-        B, T, C = x.shape
-        q, k, v = self.qkv(x).chunk(3, dim=-1)
-        q = q.view(B, T, self.h, self.d_k).transpose(1, 2)
-        k = k.view(B, T, self.h, self.d_k).transpose(1, 2)
-        v = v.view(B, T, self.h, self.d_k).transpose(1, 2)
-        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_k)
-        if causal:
-            mask = torch.triu(torch.ones(T, T, device=x.device), diagonal=1).bool()
-            scores = scores.masked_fill(mask, float('-inf'))
-        attn = F.softmax(scores, dim=-1)
-        y = (attn @ v).transpose(1, 2).contiguous().view(B, T, C)
-        return self.out(y)
-```
+Think of it as eight specialists reading the same passage through different lenses and combining their notes through $W^O$—at nearly identical compute cost to one broad pass.
 
-## 04. Teaching Word Order with Positional Encoding {#positional-encoding}
+## 04. Positional Encoding: The Rotation-Matrix Proof {#positional-encoding}
 
-Reading everything at once introduces an obvious quirk: pure self-attention cannot tell "the dog chased the cat" apart from "the cat chased the dog." Order disappears unless we explicitly stamp it in.
-
-The original paper solves this by adding smooth sine and cosine waves of different wavelengths to each token embedding—a bit like attaching a subtle timestamp to every word in the sentence.
+Pure self-attention is permutation-equivariant: shuffling the input tokens merely shuffles the output vectors, making it blind to word order ("dog chased cat" vs "cat chased dog"). To inject order without recurrence, the original paper adds sinusoidal signals of geometrically spaced frequencies:
 
 $$ label="Sinusoidal Positional Encoding"
-PE(pos, 2i) = sin(pos / 10000^(2i / d_model)),   PE(pos, 2i+1) = cos(pos / 10000^(2i / d_model))
+\begin{aligned}
+\omega_i &= \frac{1}{10000^{2i / d_{\mathrm{model}}}} \\
+PE(\mathrm{pos}, 2i) &= \sin(\omega_i \cdot \mathrm{pos}) \\
+PE(\mathrm{pos}, 2i + 1) &= \cos(\omega_i \cdot \mathrm{pos})
+\end{aligned}
 $$
-caption: Any fixed distance k maps PE(pos + k) to a linear rotation of PE(pos).
+caption: Small indices $i$ oscillate rapidly to distinguish neighbors; large indices vary slowly across long contexts.
 
-Most modern LLMs build on this insight with **RoPE (Rotary Position Embedding)**, which rotates `Q` and `K` directly so attention scores capture relative word distance naturally.
+Using standard angle-addition identities reveals why sine/cosine pairs are special—shifting forward by any fixed distance $k$ equals multiplying by a $2 \times 2$ rotation matrix independent of $\mathrm{pos}$:
 
-## 05. Complexity & Trade-offs {#complexity-comparison}
+$$ label="Relative Offset k as a Linear Rotation"
+\begin{bmatrix}
+\sin\!\big(\omega_i (\mathrm{pos} + k)\big) \\
+\cos\!\big(\omega_i (\mathrm{pos} + k)\big)
+\end{bmatrix}
+=
+\begin{bmatrix}
+\cos(\omega_i k) & \sin(\omega_i k) \\
+-\sin(\omega_i k) & \cos(\omega_i k)
+\end{bmatrix}
+\begin{bmatrix}
+\sin(\omega_i \mathrm{pos}) \\
+\cos(\omega_i \mathrm{pos})
+\end{bmatrix}
+$$
+caption: Because the rotation matrix depends only on offset $k$, downstream linear projections can inspect relative distances directly.
 
-Comparing sequence layer types side by side explains why Transformers scaled so well. Whenever sequence length `n` is smaller than hidden dimension `d`, self-attention is actually lighter per layer than an RNN while keeping every pair of words a single step apart.
+Modern LLMs push this geometry one step further with **RoPE (Rotary Position Embedding)**. Instead of adding encodings to embeddings, RoPE rotates queries at position $m$ and keys at position $n$ directly via $R_\theta(m)$ and $R_\theta(n)$. Inside the dot product, $R_\theta(m)^{\top} R_\theta(n) = R_\theta(n - m)$, making attention logits depend intrinsically on relative distance $n - m$.
 
-| Layer Type | Complexity / Layer | Sequential Ops | Max Path Length |
-| --- | --- | --- | --- |
-| Self-Attention | O(n² · d) | O(1) | O(1) |
-| Recurrent (RNN) | O(n · d²) | O(n) | O(n) |
-| Convolutional | O(k · n · d²) | O(1) | O(log_k(n)) |
-| Restricted Attention | O(r · n · d) | O(1) | O(n / r) |
-caption: Per-layer complexity comparison from Vaswani et al. (2017)
+## 05. Block Structure, Norms, FFNs & Complexity {#complexity-comparison}
 
-The main trade-off is quadratic growth: as sentences stretch longer, naive attention cost and memory scale with `O(n²)`.
+Each Transformer layer pairs token mixing (Attention) with per-token computation (a position-wise Feed-Forward Network). The 2017 base model expands from $d_{\mathrm{model}} = 512$ to $d_{\mathrm{ff}} = 2048$ and projects back down:
 
-## 06. Conclusion & How It Lives On Today {#modern-refinements}
+$$ label="2017 Post-Norm vs Modern Pre-Norm & SwiGLU"
+\begin{aligned}
+\text{Post-Norm (2017):} \quad X' &= \operatorname{LayerNorm}\!\big(X + \operatorname{Sublayer}(X)\big) \\
+\text{Pre-Norm (Modern):} \quad X' &= X + \operatorname{Sublayer}\!\big(\operatorname{RMSNorm}(X)\big) \\
+\text{FFN (2017):} \quad \operatorname{FFN}(x) &= \max(0,\, x W_1 + b_1)\, W_2 + b_2 \\
+\text{SwiGLU (Modern):} \quad \operatorname{SwiGLU}(x) &= \big(\operatorname{Swish}(x W_{\mathrm{gate}}) \odot (x W_{\mathrm{up}})\big)\, W_{\mathrm{down}}
+\end{aligned}
+$$
+caption: Pre-Norm leaves an unobstructed residual highway for gradients, dramatically improving stability in very deep stacks.
 
-Although the original Transformer was built for machine translation, its takeaway reshaped the entire field: **trading sequential recurrence for parallelizable self-attention lets models turn massive datasets and hardware directly into better understanding.**
+Comparing layer families across sequence length $n$, hidden dimension $d$, and kernel width $k$ shows why Transformers dominated scale:
 
-Today’s frontier LLMs still stand on that 2017 blueprint, paired with practical refinements for stability and speed:
+| Layer Type | Complexity / Layer | Sequential Ops | Max Path Length | Primary Trade-off |
+| --- | --- | --- | --- | --- |
+| Self-Attention | $O(n^2 \cdot d)$ | $O(1)$ | $O(1)$ | Faster than RNN when $n < d$; heavy at ultra-long $n$ |
+| Recurrent (RNN) | $O(n \cdot d^2)$ | $O(n)$ | $O(n)$ | Linear in $n$, but poor parallelism & long-range flow |
+| Convolutional | $O(k \cdot n \cdot d^2)$ | $O(1)$ | $O(\log_k(n))$ | Strong locality; needs depth for full context |
+| Restricted Attention | $O(r \cdot n \cdot d)$ | $O(1)$ | $O(n / r)$ | Limits context window to width $r$ for speed |
+caption: Per-layer complexity comparison from Vaswani et al. (2017).
 
-- **Decoder-only unification**: Focusing on causal next-token prediction simplified scaling.
-- **Pre-Norm & RMSNorm**: Normalizing before each sublayer keeps deep training noticeably steadier.
-- **SwiGLU feed-forward networks**: Gated activations yield stronger perplexity per parameter than classic ReLU layers.
-- **FlashAttention & GQA/MLA**: IO-aware tiling avoids storing huge `O(n²)` attention matrices in slow memory, while key-value sharing shrinks KV-cache usage at inference time.
+## 06. Conclusion & How the Blueprint Evolved {#modern-refinements}
 
-Even with its quadratic scaling limits, it is remarkable how a single clean idea from 2017 still anchors nearly every modern foundation model.
+Though originally built for machine translation as an Encoder-Decoder stack, *Attention Is All You Need* proved a lasting architectural thesis: **trading sequential recurrence for parallelizable self-attention lets massive datasets and compute convert directly into capability.**
+
+Today’s frontier LLMs keep that 2017 core intact while refining its bottlenecks:
+
+- **Decoder-only unification**: Dropping cross-attention simplified large-scale causal next-token pretraining.
+- **Pre-Norm & RMSNorm**: Root-mean-square normalization before sublayers removes mean-centering overhead and stabilizes very deep networks.
+- **SwiGLU FFNs**: Gated activations consistently yield stronger perplexity per parameter than classic ReLU layers.
+- **FlashAttention & GQA/MLA**: IO-aware tiling keeps $O(n^2)$ attention intermediates inside fast on-chip SRAM rather than writing them to slow HBM, while sharing key/value projections cuts KV-cache memory during long-context inference.
+
+Even as linear-attention and state-space alternatives push against quadratic $O(n^2)$ scaling, this clean equation from 2017 continues to anchor modern foundation models.
