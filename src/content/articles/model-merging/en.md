@@ -36,7 +36,7 @@ Imagine combining a coding specialist with a summarization specialist. Tradition
 
 Averaging their weights seems tempting, yet doing so across two networks trained from independent random seeds collapses accuracy to chance. Permutation symmetry sends their hidden neurons into completely unrelated valleys of the loss landscape.
 
-Fine-tuning from a **shared pretrained foundation model $\theta_0$** changes everything. Two checkpoints that walk modest distances from the same trailhead typically stay inside the same locally convex basin. We quantify that connectivity using the **loss barrier** along the straight segment between $\theta_A$ and $\theta_B$:
+Fine-tuning from a **shared pretrained foundation model $\theta_0$** changes everything. Two checkpoints that walk modest distances from the same trailhead typically remain connected through a low-loss region. We quantify that connectivity using the **loss barrier** along the straight segment between $\theta_A$ and $\theta_B$:
 
 $$ label="Linear Mode Connectivity & Loss Barrier"
 \begin{aligned}
@@ -46,7 +46,7 @@ B(\theta_A, \theta_B) &= \max_{t \in [0, 1]} \Big[\, L\big(\theta(t)\big) - \big
 $$
 caption: $L(\theta)$ is the evaluation loss. When $B(\theta_A, \theta_B) \approx 0$, every point along the linear segment retains strong accuracy without hitting a high-loss ridge.
 
-Independent training produces a towering spike in $B$ near $t = 0.5$. Shared pretraining keeps $B \approx 0$—and sometimes negative, meaning the merged midpoint actually outperforms both endpoints.
+Independent training produces a towering spike in $B$ near $t = 0.5$. Shared pretraining keeps $B \approx 0$; the midpoint can even have lower loss than both endpoints, although $B$ itself cannot be negative under this definition.
 
 ## 02. Model Soups & Why Averaging Cuts Variance {#model-soups}
 
@@ -165,7 +165,7 @@ At $p = 0.9$, surviving entries scale by $10\times$ and variance grows by $9\tim
 | Task Arithmetic | $K \ge 2$ | $\theta_0 + \lambda \sum \tau_i$ / $\theta_0 - \lambda \tau_{\mathrm{bad}}$ | Skill fusion & forgetting | Interference grows with $K$ |
 | SLERP | 2 | Great-circle arc (angle $\Omega$) | Midpoint shrinkage $\cos(\Omega/2)$ | Pairwise (needs chaining for $K > 2$) |
 | TIES-Merging | $K \ge 2$ | Trim + Elect Sign + Disjoint | Noise dilution & sign conflict | Sensitive to density & $\lambda$ |
-| DARE | $K \ge 2$ | $\operatorname{Bernoulli}(1-p)$ + $\frac{1}{1-p}$ | Overlapping LLM deltas | Variance explodes if $|\tau_i|$ is large |
+| DARE | $K \ge 2$ | $\operatorname{Bernoulli}(1-p)$ + $\frac{1}{1-p}$ | Overlapping LLM deltas | Variance explodes if $\lvert\tau_i\rvert$ is large |
 caption: Mathematical comparison of major weight-space model merging methods.
 
 ## 07. Conclusion & Practical Failure Modes {#failure-modes}

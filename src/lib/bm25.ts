@@ -36,6 +36,30 @@ const CJK_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 const LATIN_WORD_REGEX = /[a-z0-9]+(?:[-_./+][a-z0-9]+)*/gi;
 const CJK_RUN_REGEX = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
 
+// Both indexing and querying use this helper so a token matched on one side
+// can always be produced on the other. Single-letter Latin terms are kept
+// intentionally (queries such as "R" are meaningful in this corpus).
+function tokenizeLatin(text: string): string[] {
+  const latinMatches = text.match(LATIN_WORD_REGEX);
+  if (!latinMatches) return [];
+  const tokens: string[] = [];
+  for (const match of latinMatches) {
+    const cleaned = match.replace(/^[-_./+]+|[-_./+]+$/g, '');
+    if (!cleaned) continue;
+    if (!EN_STOPWORDS.has(cleaned)) {
+      tokens.push(cleaned);
+    }
+    if (/[-_./+]/.test(cleaned)) {
+      for (const part of cleaned.split(/[-_./+]+/)) {
+        if (part && !EN_STOPWORDS.has(part)) {
+          tokens.push(part);
+        }
+      }
+    }
+  }
+  return tokens;
+}
+
 type SegmenterLike = {
   segment(input: string): Iterable<{ segment: string; isWordLike?: boolean }>;
 };
@@ -62,6 +86,7 @@ function getJaSegmenter(): SegmenterLike | null {
 /**
  * Tokenizes mixed English/Japanese text into normalized terms for BM25 scoring.
  * - Preserves hyphenated technical terms (e.g. "h-net", "ties-merging") and also emits split parts.
+ * - Keeps single-character Latin terms so short technical queries still match.
  * - Segments Japanese words via Intl.Segmenter and adds CJK bigrams so compound terms match reliably.
  */
 export function tokenize(raw: string): string[] {
@@ -70,24 +95,7 @@ export function tokenize(raw: string): string[] {
   const tokens: string[] = [];
 
   // 1. Latin / numeric / hyphenated technical tokens
-  const latinMatches = text.match(LATIN_WORD_REGEX);
-  if (latinMatches) {
-    for (const match of latinMatches) {
-      const cleaned = match.replace(/^[-_./+]+|[-_./+]+$/g, '');
-      if (!cleaned) continue;
-      if (!EN_STOPWORDS.has(cleaned) && (cleaned.length > 1 || /\d/.test(cleaned))) {
-        tokens.push(cleaned);
-      }
-      if (/[-_./+]/.test(cleaned)) {
-        const parts = cleaned.split(/[-_./+]+/);
-        for (const part of parts) {
-          if (part && !EN_STOPWORDS.has(part) && part.length > 1) {
-            tokens.push(part);
-          }
-        }
-      }
-    }
-  }
+  tokens.push(...tokenizeLatin(text));
 
   // 2. Japanese / CJK runs
   if (CJK_REGEX.test(text)) {
@@ -134,15 +142,8 @@ export function tokenizeQuery(raw: string): string[] {
 
   const unique = new Set<string>();
 
-  const latinMatches = text.match(LATIN_WORD_REGEX);
-  if (latinMatches) {
-    for (const match of latinMatches) {
-      const cleaned = match.replace(/^[-_./+]+|[-_./+]+$/g, '');
-      if (!cleaned) continue;
-      if (!EN_STOPWORDS.has(cleaned)) {
-        unique.add(cleaned);
-      }
-    }
+  for (const token of tokenizeLatin(text)) {
+    unique.add(token);
   }
 
   if (CJK_REGEX.test(text)) {
@@ -283,10 +284,20 @@ export function buildBm25Index(articles: Article[], language: Language): Bm25Ind
       for (const block of section.blocks) {
         const txt = blockToText(block);
         rawLength += addWeightedTokens(termFreqs, txt, 1.0);
-        if (block.type === 'paragraph' || block.type === 'note') {
+        if (
+          block.type === 'paragraph' ||
+          block.type === 'note' ||
+          block.type === 'list' ||
+          block.type === 'table' ||
+          block.type === 'equation'
+        ) {
+          const passageText =
+            block.type === 'paragraph' || block.type === 'note'
+              ? stripInlineMarkdown(block.text)
+              : txt;
           passages.push({
             heading: `${section.number}. ${section.heading}`,
-            text: stripInlineMarkdown(block.text),
+            text: passageText,
             tokens: new Set(tokenize(`${section.heading} ${txt}`)),
           });
         }
@@ -401,6 +412,7 @@ export function searchBm25(
   const N = index.totalDocs;
   const avgdl = index.avgDocLength;
   const results: Bm25Result[] = [];
+  const prefixDfCache = new Map<string, number>();
 
   for (const doc of index.documents) {
     const lengthNorm = 1 - b + b * (doc.docLength / avgdl);
@@ -424,7 +436,21 @@ export function searchBm25(
 
       if (tf <= 0) continue;
 
-      const df = Math.max(1, index.docFreqs.get(term) ?? 1);
+      let df = index.docFreqs.get(term);
+      if (df === undefined) {
+        df = prefixDfCache.get(term);
+        if (df === undefined) {
+          df = index.documents.reduce((count, candidate) => {
+            for (const candidateTerm of candidate.termFreqs.keys()) {
+              if (candidateTerm.startsWith(term)) return count + 1;
+            }
+            return count;
+          }, 0);
+          prefixDfCache.set(term, df);
+        }
+      }
+      if (df <= 0) continue;
+
       const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
       const numerator = tf * (k1 + 1);
       const denominator = tf + k1 * lengthNorm;

@@ -3,10 +3,12 @@ import { Bookmark, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { DEFAULT_BM25_PARAMS, highlightSegments } from '../lib/bm25';
 import type { Bm25Params, Bm25Result, Language } from '../types/archive';
 import type { UiStrings } from '../lib/i18n';
+import { ArticleLink } from './ArticleLink';
 import { SearchBox } from './SearchBox';
 
 interface Bm25ResultsViewProps {
   query: string;
+  resultQuery: string;
   onQueryChange: (q: string) => void;
   onSearchSubmit: (q: string) => void;
   results: Bm25Result[];
@@ -18,6 +20,46 @@ interface Bm25ResultsViewProps {
   bookmarkedIds: Set<string>;
   onToggleBookmark: (id: string) => void;
   onOpenArticle: (slug: string) => void;
+}
+
+function SearchMessage({
+  title,
+  body,
+  suggestionsLabel,
+  suggestions,
+  onSelect,
+}: {
+  title: string;
+  body: string;
+  suggestionsLabel: string;
+  suggestions: string[];
+  onSelect: (term: string) => void;
+}) {
+  return (
+    <div className="py-20 text-left space-y-5">
+      <h2 className="text-xl font-medium text-[var(--color-archive-ink)]">{title}</h2>
+      <p className="text-[15px] text-[var(--color-archive-muted)] max-w-[52ch] leading-relaxed">
+        {body}
+      </p>
+      <div className="pt-2 space-y-2">
+        <div className="text-[12.5px] text-[var(--color-archive-subtle)]">
+          {suggestionsLabel}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {suggestions.map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => onSelect(term)}
+              className="text-[13.5px] text-[var(--color-archive-ink)]/80 hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white/70 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function HighlightedText({
@@ -50,6 +92,7 @@ function HighlightedText({
 
 export function Bm25ResultsView({
   query,
+  resultQuery,
   onQueryChange,
   onSearchSubmit,
   results,
@@ -70,6 +113,24 @@ export function Bm25ResultsView({
 
   return (
     <div className="w-full max-w-[780px] mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-20 sm:pb-24 animate-archive-in">
+      <h1
+        tabIndex={-1}
+        className="mb-5 sm:mb-6 text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-tight"
+      >
+        {strings.resultsFor}
+      </h1>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {resultQuery.trim().length > 0
+          ? results.length === 0
+            ? strings.noResultsTitle
+            : strings.resultsCount(results.length)
+          : ''}
+      </div>
       <div className="mb-6 sm:mb-8">
         <SearchBox
           value={query}
@@ -86,10 +147,10 @@ export function Bm25ResultsView({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[var(--color-archive-line)]">
         <div className="text-[13px] text-[var(--color-archive-muted)] tabular-nums">
           <span>{strings.resultsCount(results.length)}</span>
-          {query.trim().length > 0 && (
+          {resultQuery.trim().length > 0 && (
             <>
               <span className="mx-2 text-[var(--color-archive-subtle)]" aria-hidden="true">·</span>
-              <span className="text-[var(--color-archive-ink)]">“{query.trim()}”</span>
+              <span className="text-[var(--color-archive-ink)]">“{resultQuery.trim()}”</span>
             </>
           )}
         </div>
@@ -130,7 +191,7 @@ export function Bm25ResultsView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-[12.5px]">
             <label className="space-y-2 block">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[var(--color-archive-muted)]">k₁ (TF saturation)</span>
+                <span className="font-mono text-[var(--color-archive-muted)]">{strings.k1Label}</span>
                 <span className="font-mono text-[var(--color-archive-ink)] tabular-nums">
                   {bm25Params.k1.toFixed(2)}
                 </span>
@@ -150,7 +211,7 @@ export function Bm25ResultsView({
 
             <label className="space-y-2 block">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[var(--color-archive-muted)]">b (Length norm)</span>
+                <span className="font-mono text-[var(--color-archive-muted)]">{strings.bLabel}</span>
                 <span className="font-mono text-[var(--color-archive-ink)] tabular-nums">
                   {bm25Params.b.toFixed(2)}
                 </span>
@@ -171,7 +232,7 @@ export function Bm25ResultsView({
             <div className="flex sm:flex-col justify-between sm:justify-center gap-1 font-mono text-[12px] text-[var(--color-archive-muted)] tabular-nums">
               <span>{strings.avgDocLengthLabel}</span>
               <span className="text-[var(--color-archive-ink)] text-[14px]">
-                {Math.round(avgDocLength)} tokens
+                {Math.round(avgDocLength)} {strings.tokensLabel}
               </span>
             </div>
           </div>
@@ -179,32 +240,22 @@ export function Bm25ResultsView({
       )}
 
       {/* Ranked Results */}
-      {results.length === 0 ? (
-        <div className="py-20 text-left space-y-5">
-          <h2 className="text-xl font-medium text-[var(--color-archive-ink)]">
-            {strings.noResultsTitle}
-          </h2>
-          <p className="text-[15px] text-[var(--color-archive-muted)] max-w-[52ch] leading-relaxed">
-            {strings.noResultsBody}
-          </p>
-          <div className="pt-2 space-y-2">
-            <div className="text-[12.5px] text-[var(--color-archive-subtle)]">
-              {strings.trySearching}
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {strings.suggestedQueries.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  onClick={() => onSearchSubmit(term)}
-                  className="text-[13.5px] text-[var(--color-archive-ink)]/80 hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white/70 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+      {resultQuery.trim().length === 0 ? (
+        <SearchMessage
+          title={strings.searchPromptTitle}
+          body={strings.searchPromptBody}
+          suggestionsLabel={strings.trySearching}
+          suggestions={strings.suggestedQueries}
+          onSelect={onSearchSubmit}
+        />
+      ) : results.length === 0 ? (
+        <SearchMessage
+          title={strings.noResultsTitle}
+          body={strings.noResultsBody}
+          suggestionsLabel={strings.trySearching}
+          suggestions={strings.suggestedQueries}
+          onSelect={onSearchSubmit}
+        />
       ) : (
         <div className="divide-y divide-[var(--color-archive-line)]">
           {results.map((result) => {
@@ -225,16 +276,16 @@ export function Bm25ResultsView({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenArticle(result.article.slug)}
+                    <ArticleLink
+                      slug={result.article.slug}
+                      onOpenArticle={onOpenArticle}
                       className="text-left block w-full cursor-pointer"
                     >
                       <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.015em] text-[var(--color-archive-ink)] group-hover:text-white transition-colors leading-snug break-words">
                         <HighlightedText
                           text={loc.title}
                           terms={result.matchedTerms}
-                          rawQuery={query}
+                          rawQuery={resultQuery}
                         />
                       </h2>
                       <p className="mt-1.5 text-[14px] sm:text-[14.5px] text-[var(--color-archive-muted)] leading-relaxed break-words">
@@ -246,10 +297,10 @@ export function Bm25ResultsView({
                         <HighlightedText
                           text={result.snippet}
                           terms={result.matchedTerms}
-                          rawQuery={query}
+                          rawQuery={resultQuery}
                         />
                       </p>
-                    </button>
+                    </ArticleLink>
 
                     {/* Per-term BM25 breakdown when inspector is open */}
                     {showScoringPanel && result.breakdown.length > 0 && (
@@ -288,7 +339,7 @@ export function Bm25ResultsView({
                   <button
                     type="button"
                     onClick={() => onToggleBookmark(result.article.id)}
-                    aria-label={isSaved ? strings.removeBookmark : strings.saveBookmark}
+                    aria-label={`${isSaved ? strings.removeBookmark : strings.saveBookmark} — ${loc.title}`}
                     title={isSaved ? strings.savedBookmark : strings.saveBookmark}
                     className={`shrink-0 w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       isSaved

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowUpRight, Bookmark } from 'lucide-react';
 import type { Article, ArticleCategory, Language } from '../types/archive';
 import type { UiStrings } from '../lib/i18n';
+import { ArticleLink } from './ArticleLink';
 import { SalviaMark } from './SalviaMark';
 
 interface ArticleListViewProps {
@@ -35,6 +36,10 @@ export function ArticleListView({
   const [selectedCategory, setSelectedCategory] = useState<'all' | ArticleCategory>('all');
 
   const heading = mode === 'recent' ? strings.recentHeading : strings.bookmarksHeading;
+  const emptyTitle =
+    mode === 'recent' ? strings.recentEmptyTitle : strings.bookmarksEmptyTitle;
+  const emptyBody =
+    mode === 'recent' ? strings.recentEmptyBody : strings.bookmarksEmptyBody;
 
   const filtered =
     mode === 'recent' && selectedCategory !== 'all'
@@ -44,14 +49,14 @@ export function ArticleListView({
   return (
     <div className="w-full max-w-[780px] mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-20 sm:pb-24 animate-archive-in">
       <header className={`${mode === 'recent' ? 'pb-6 sm:pb-7' : 'pb-5 sm:pb-6'} border-b border-[var(--color-archive-line)]`}>
-        <h1 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-tight">
+        <h1 tabIndex={-1} className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-tight">
           {heading}
         </h1>
 
         {mode === 'recent' && (
           <div
-            role="tablist"
-            aria-label="Filter articles by category"
+            role="group"
+            aria-label={strings.filterArticlesLabel}
             className="mt-5 sm:mt-6 flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-1 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 sm:pb-0"
           >
             {FILTER_OPTIONS.map((opt) => {
@@ -61,8 +66,7 @@ export function ArticleListView({
                 <button
                   key={opt}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
+                  aria-pressed={isActive}
                   onClick={() => setSelectedCategory(opt)}
                   className={`px-3 py-1.5 rounded-full text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
@@ -82,10 +86,10 @@ export function ArticleListView({
         <div className="py-20 space-y-4">
           <SalviaMark className="w-7 h-7 opacity-70" />
           <h2 className="text-[20px] font-medium text-[var(--color-archive-ink)]">
-            {strings.bookmarksEmptyTitle}
+            {emptyTitle}
           </h2>
           <p className="text-[15px] text-[var(--color-archive-muted)] max-w-[48ch] leading-relaxed">
-            {strings.bookmarksEmptyBody}
+            {emptyBody}
           </p>
           {onBrowseRecent && (
             <button
@@ -113,9 +117,9 @@ export function ArticleListView({
                       <span>{article.updatedAt}</span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenArticle(article.slug)}
+                    <ArticleLink
+                      slug={article.slug}
+                      onOpenArticle={onOpenArticle}
                       className="text-left block w-full cursor-pointer"
                     >
                       <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-[var(--color-archive-ink)] group-hover:text-white transition-colors leading-snug break-words">
@@ -128,13 +132,13 @@ export function ArticleListView({
                         <span>{strings.openArticle}</span>
                         <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </span>
-                    </button>
+                    </ArticleLink>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => onToggleBookmark(article.id)}
-                    aria-label={isSaved ? strings.removeBookmark : strings.saveBookmark}
+                    aria-label={`${isSaved ? strings.removeBookmark : strings.saveBookmark} — ${loc.title}`}
                     title={isSaved ? strings.savedBookmark : strings.saveBookmark}
                     className={`shrink-0 w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       isSaved

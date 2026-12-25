@@ -15,11 +15,15 @@ export interface UiStrings {
   bookmarksSubtitle: string;
   bookmarksEmptyTitle: string;
   bookmarksEmptyBody: string;
+  recentEmptyTitle: string;
+  recentEmptyBody: string;
   browseArchive: string;
   filterAll: string;
   categories: Record<ArticleCategory, string>;
   resultsFor: string;
   resultsCount: (count: number) => string;
+  searchPromptTitle: string;
+  searchPromptBody: string;
   noResultsTitle: string;
   noResultsBody: string;
   trySearching: string;
@@ -31,6 +35,9 @@ export interface UiStrings {
   bm25FormulaHint: string;
   docLengthLabel: string;
   avgDocLengthLabel: string;
+  k1Label: string;
+  bLabel: string;
+  tokensLabel: string;
   resetParams: string;
   tableTerm: string;
   tableTf: string;
@@ -48,6 +55,10 @@ export interface UiStrings {
   nextArticle: string;
   openArticle: string;
   quickTopicsLabel: string;
+  primaryNavigationLabel: string;
+  languageSwitcherLabel: string;
+  filterArticlesLabel: string;
+  articleNavigationLabel: string;
 }
 
 export const UI_STRINGS: Record<Language, UiStrings> = {
@@ -66,6 +77,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     bookmarksSubtitle: 'Monographs saved locally in this browser for later reading.',
     bookmarksEmptyTitle: 'No saved articles yet',
     bookmarksEmptyBody: 'Save any monograph while reading or browsing to keep it here for quick reference.',
+    recentEmptyTitle: 'No articles in this view yet',
+    recentEmptyBody: 'Try another category, or check back as new articles are added to the archive.',
     browseArchive: 'Browse Recent Updates',
     filterAll: 'All',
     categories: {
@@ -75,6 +88,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     },
     resultsFor: 'Search results',
     resultsCount: (count) => `${count} ${count === 1 ? 'article' : 'articles'} ranked by BM25`,
+    searchPromptTitle: 'Search the archive',
+    searchPromptBody: 'Enter a keyword, concept, or model name to find monographs across the archive.',
     noResultsTitle: 'No matching articles found',
     noResultsBody: 'Try different technical terms, model names, or concepts from the archive.',
     trySearching: 'Suggested queries',
@@ -86,6 +101,9 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     bm25FormulaHint: 'Okapi BM25 with non-negative Lucene IDF across weighted title, heading, keyword, and body fields.',
     docLengthLabel: 'Doc length',
     avgDocLengthLabel: 'Avg length',
+    k1Label: 'k₁ (TF saturation)',
+    bLabel: 'b (Length norm)',
+    tokensLabel: 'tokens',
     resetParams: 'Reset defaults',
     tableTerm: 'Term',
     tableTf: 'TF',
@@ -103,6 +121,10 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     nextArticle: 'Next',
     openArticle: 'Read monograph',
     quickTopicsLabel: 'Start with',
+    primaryNavigationLabel: 'Primary navigation',
+    languageSwitcherLabel: 'Language switcher',
+    filterArticlesLabel: 'Filter articles by category',
+    articleNavigationLabel: 'Article navigation',
   },
   ja: {
     brand: 'Intelligence archive',
@@ -119,6 +141,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     bookmarksSubtitle: 'このブラウザに保存された記事一覧。',
     bookmarksEmptyTitle: '保存された記事はありません',
     bookmarksEmptyBody: '記事の閲覧中や一覧からブックマークすると、いつでもすぐに読み返せます。',
+    recentEmptyTitle: 'この表示の記事はまだありません',
+    recentEmptyBody: '別のカテゴリを選ぶか、新しい記事が追加されるまでお待ちください。',
     browseArchive: '最近の更新を見る',
     filterAll: 'すべて',
     categories: {
@@ -128,6 +152,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     },
     resultsFor: '検索結果',
     resultsCount: (count) => `BM25スコア順に ${count} 件表示`,
+    searchPromptTitle: 'アーカイブを検索',
+    searchPromptBody: 'キーワードや概念、モデル名を入力すると、関連する記事を検索できます。',
     noResultsTitle: '一致する記事が見つかりませんでした',
     noResultsBody: '別の専門用語やモデル名、英語または日本語のキーワードで試してみてください。',
     trySearching: '検索キーワードの例',
@@ -139,6 +165,9 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     bm25FormulaHint: 'タイトル・見出し・キーワード・本文に重み付けを行い、非負Lucene IDFを用いたOkapi BM25で順位付けしています。',
     docLengthLabel: '文書長',
     avgDocLengthLabel: '平均文書長',
+    k1Label: 'k₁（TF飽和）',
+    bLabel: 'b（文書長正規化）',
+    tokensLabel: 'トークン',
     resetParams: '初期値に戻す',
     tableTerm: 'トークン',
     tableTf: 'TF',
@@ -156,5 +185,9 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     nextArticle: '次の記事',
     openArticle: '記事を読む',
     quickTopicsLabel: '収録記事',
+    primaryNavigationLabel: 'メインナビゲーション',
+    languageSwitcherLabel: '言語切り替え',
+    filterArticlesLabel: 'カテゴリで記事を絞り込む',
+    articleNavigationLabel: '記事ナビゲーション',
   },
 };

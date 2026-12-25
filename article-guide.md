@@ -138,9 +138,11 @@ references:
 ## 01. そもそも何が問題だったのでしょうか？ {#background}
 ```
 - 必ず `## 番号. 見出し {#英語のID}` の形式にします。`{#id}` は目次アンカーになります。
+- 節内の小見出しには `###`（H3）または `####`（H4）を使えます。
 
 ### インライン装飾
 - `**太字**` / `*斜体*` / `` `用語・識別子` `` / `$インラインTeX$`（KaTeX で美しく組版されます）
+- `[リンク文字](https://example.com)` / `![代替テキスト](https://example.com/image.png)`（http(s)・mailto・相対パスのみ。`javascript:` などはリンクになりません）
 
 ### 箇条書き・番号付きリスト
 ```markdown
@@ -166,7 +168,7 @@ caption: 各記号・次元・条件（例: $Q \in \mathbb{R}^{n \times d_k}$）
 ```
 - 現在利用可能な `<diagram-id>`:
   - `attention-flow` — Scaled Dot-Product Attention 全体の計算フロー
-  - `multi-head-split` — Multi-Head 分割・Causal マスク・結合の図解
+  - `multi-head-split` — Multi-Head のQ/K/V射影・分割・Causalマスク・結合の図解
   - `model-merging` — 重み空間における線形モード接続性・SLERP・タスクベクトル
   - `ties-merging-steps` — TIES-Merging（Trim / Elect Sign / Disjoint Merge）の3段階図解
   - `h-net-pipeline` — H-Net の階層型動的チャンキング全体パイプライン

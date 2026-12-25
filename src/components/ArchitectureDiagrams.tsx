@@ -29,9 +29,9 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
 
         {/* Inputs Q, K, V */}
         {[
-          { y: 58, label: 'Q', sub: language === 'ja' ? 'Query' : 'Query' },
-          { y: 130, label: 'K', sub: language === 'ja' ? 'Key' : 'Key' },
-          { y: 202, label: 'V', sub: language === 'ja' ? 'Value' : 'Value' },
+          { y: 58, label: 'Q', sub: language === 'ja' ? 'クエリ' : 'Query' },
+          { y: 130, label: 'K', sub: language === 'ja' ? 'キー' : 'Key' },
+          { y: 202, label: 'V', sub: language === 'ja' ? '値' : 'Value' },
         ].map((item) => (
           <g key={item.label}>
             <rect
@@ -77,7 +77,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           Q · Kᵀ
         </text>
         <text x="198" y="109" textAnchor="middle" fill="#8f8e88" fontSize="9.5">
-          MatMul
+          {language === 'ja' ? '行列積' : 'MatMul'}
         </text>
 
         {/* Scale */}
@@ -87,7 +87,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           ÷ √d_k
         </text>
         <text x="320" y="109" textAnchor="middle" fill="#8f8e88" fontSize="9.5">
-          Scale &amp; Mask
+          {language === 'ja' ? 'スケール・マスク' : 'Scale & Mask'}
         </text>
 
         {/* Softmax */}
@@ -110,14 +110,14 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           Attn · V
         </text>
         <text x="542" y="190" textAnchor="middle" fill="#8f8e88" fontSize="9.5">
-          Head i
+          {language === 'ja' ? 'ヘッド i' : 'Head i'}
         </text>
 
         {/* Concat + WO */}
         <line x1="580" y1="176" x2="606" y2="176" stroke="rgba(240,239,233,0.45)" strokeWidth="1.25" markerEnd="url(#arrow-ink)" />
         <rect x="610" y="140" width="84" height="72" rx="8" fill="#1c1c1c" stroke="rgba(255,255,255,0.24)" />
         <text x="652" y="168" textAnchor="middle" fill="#f0efe9" fontSize="11.5" fontWeight="600">
-          Concat
+          {language === 'ja' ? '結合' : 'Concat'}
         </text>
         <line x1="622" y1="178" x2="682" y2="178" stroke="rgba(255,255,255,0.12)" />
         <text x="652" y="196" textAnchor="middle" fill="#d4d3cd" fontSize="11" fontFamily="JetBrains Mono, monospace">
@@ -126,7 +126,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
 
         {/* Caption tag inside */}
         <text x="28" y="28" fill="#8f8e88" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          h parallel heads · d_k = d_model / h
+          {language === 'ja' ? 'h 個の並列ヘッド · d_k = d_model / h' : 'h parallel heads · d_k = d_model / h'}
         </text>
       </svg>
     );
@@ -141,13 +141,13 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
     ];
     return (
       <svg
-        viewBox="0 0 720 296"
+        viewBox="0 0 720 460"
         className="w-full h-auto block"
         role="img"
         aria-label={
           language === 'ja'
-            ? 'Multi-Head Attentionの次元分割・Causalマスク・結合図'
-            : 'Multi-Head Attention tensor split, causal mask, and concatenation diagram'
+            ? 'Multi-Head AttentionのQ/K/V線形射影・次元分割・Causalマスク・結合図'
+            : 'Multi-Head Attention Q/K/V projection, tensor split, causal mask, and concatenation diagram'
         }
       >
         <defs>
@@ -156,9 +156,11 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           </marker>
         </defs>
 
-        <rect x="1" y="1" width="718" height="294" rx="14" fill="#141414" stroke="rgba(255,255,255,0.08)" />
-        <text x="28" y="28" fill="#8f8e88" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          [B, T, d_model] → h × [B, T, d_k] (causal mask) → Concat → W^O
+        <rect x="1" y="1" width="718" height="458" rx="14" fill="#141414" stroke="rgba(255,255,255,0.08)" />
+        <text x="28" y="28" fill="#8f8e88" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+          {language === 'ja'
+            ? 'X → W^Q / W^K / W^V → h 個のヘッド（Q_i, K_i, V_i）→ Causalマスク → 結合 → W^O'
+            : 'X → W^Q / W^K / W^V → h heads (Q_i, K_i, V_i) → causal mask → Concat → W^O'}
         </text>
 
         {/* Input X */}
@@ -173,38 +175,67 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           {language === 'ja' ? '入力系列' : 'Input tokens'}
         </text>
 
-        {/* Linear QKV Split */}
-        <line x1="120" y1="150" x2="148" y2="150" stroke="rgba(240,239,233,0.5)" strokeWidth="1.25" markerEnd="url(#arrow-mh)" />
+        {/* Linear Q/K/V projections */}
+        <line x1="120" y1="150" x2="132" y2="150" stroke="rgba(240,239,233,0.5)" strokeWidth="1.25" markerEnd="url(#arrow-mh)" />
+        <text x="164" y="94" textAnchor="middle" fill="#8f8e88" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          {language === 'ja' ? 'Q/K/V 線形射影' : 'Q/K/V projections'}
+        </text>
+        <rect x="136" y="104" width="56" height="92" rx="8" fill="#181818" stroke="rgba(255,255,255,0.18)" />
+        {['W^Q', 'W^K', 'W^V'].map((weight, idx) => (
+          <text key={weight} x="164" y={130 + idx * 22} textAnchor="middle" fill="#deddd7" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+            {weight}
+          </text>
+        ))}
+
+        {/* Split into heads; each head receives its own Q_i, K_i, V_i */}
         {[
-          { y: 74, title: 'Head 1', sub: language === 'ja' ? '構文・係り受け' : 'Syntax' },
-          { y: 150, title: 'Head 2', sub: language === 'ja' ? '照応・代名詞' : 'Coreference' },
-          { y: 226, title: 'Head h (8)', sub: language === 'ja' ? '局所・意味関係' : 'Local / Semantic' },
+          {
+            y: 74,
+            title: language === 'ja' ? 'ヘッド 1' : 'Head 1',
+            qkv: 'Q₁ K₁ V₁',
+            sub: language === 'ja' ? '構文・係り受け' : 'Syntax',
+          },
+          {
+            y: 150,
+            title: language === 'ja' ? 'ヘッド 2' : 'Head 2',
+            qkv: 'Q₂ K₂ V₂',
+            sub: language === 'ja' ? '照応・代名詞' : 'Coreference',
+          },
+          {
+            y: 226,
+            title: language === 'ja' ? 'ヘッド h (8)' : 'Head h (8)',
+            qkv: 'Q_h K_h V_h',
+            sub: language === 'ja' ? '局所・意味関係' : 'Local / Semantic',
+          },
         ].map((h, idx) => (
           <g key={h.title}>
             <path
-              d={`M 152 150 L 168 150 L 168 ${h.y} L 184 ${h.y}`}
+              d={`M 192 150 L 200 150 L 200 ${h.y} L 208 ${h.y}`}
               fill="none"
               stroke="rgba(240,239,233,0.4)"
               strokeWidth="1.2"
               markerEnd="url(#arrow-mh)"
             />
             <rect
-              x="188"
-              y={h.y - 26}
-              width="136"
-              height="52"
+              x="212"
+              y={h.y - 30}
+              width="124"
+              height="60"
               rx="8"
               fill={idx === 0 ? '#1e1e1e' : '#181818'}
               stroke={idx === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)'}
             />
-            <text x="256" y={h.y - 5} textAnchor="middle" fill="#f0efe9" fontSize="11" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+            <text x="274" y={h.y - 14} textAnchor="middle" fill="#f0efe9" fontSize="10.5" fontWeight="600" fontFamily="JetBrains Mono, monospace">
               {h.title} · d_k=64
             </text>
-            <text x="256" y={h.y + 12} textAnchor="middle" fill="#9b9a94" fontSize="9.5">
+            <text x="274" y={h.y + 2} textAnchor="middle" fill="#b8b7b0" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+              {h.qkv}
+            </text>
+            <text x="274" y={h.y + 18} textAnchor="middle" fill="#9b9a94" fontSize="9">
               {h.sub}
             </text>
             <path
-              d={`M 324 ${h.y} L 548 ${h.y} L 548 150 L 564 150`}
+              d={`M 336 ${h.y} L 548 ${h.y} L 548 150 L 564 150`}
               fill="none"
               stroke="rgba(240,239,233,0.38)"
               strokeWidth="1.2"
@@ -213,12 +244,12 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           </g>
         ))}
 
-        {/* Centered Causal Mask 4x4 illustration */}
-        <rect x="352" y="76" width="174" height="150" rx="10" fill="#171717" stroke="rgba(255,255,255,0.14)" />
-        <text x="439" y="96" textAnchor="middle" fill="#d8d7d1" fontSize="10" fontWeight="600">
-          {language === 'ja' ? 'Causal Mask (T × T)' : 'Causal Mask (T × T)'}
+        {/* Causal mask callout, kept below the signal paths so it never covers them */}
+        <rect x="352" y="282" width="174" height="150" rx="10" fill="#171717" stroke="rgba(255,255,255,0.14)" />
+        <text x="439" y="302" textAnchor="middle" fill="#d8d7d1" fontSize="10" fontWeight="600">
+          {language === 'ja' ? 'Causalマスク (T × T)' : 'Causal Mask (T × T)'}
         </text>
-        <text x="439" y="110" textAnchor="middle" fill="#7d7c76" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+        <text x="439" y="316" textAnchor="middle" fill="#7d7c76" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           {language === 'ja' ? '未来の j > i を −∞ で遮断' : 'mask future j > i with −∞'}
         </text>
         {maskCells.map((row, r) =>
@@ -226,7 +257,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
             <g key={`${r}-${c}`}>
               <rect
                 x={391 + c * 24}
-                y={120 + r * 22}
+                y={326 + r * 22}
                 width="20"
                 height="18"
                 rx="3"
@@ -234,7 +265,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
               />
               <text
                 x={401 + c * 24}
-                y={132 + r * 22}
+                y={338 + r * 22}
                 textAnchor="middle"
                 fill={allowed ? '#111111' : '#6e6d67'}
                 fontSize="8.5"
@@ -245,14 +276,14 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
             </g>
           ))
         )}
-        <text x="439" y="217" textAnchor="middle" fill="#8f8e88" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+        <text x="439" y="424" textAnchor="middle" fill="#8f8e88" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           softmax(QKᵀ/√d_k + M)
         </text>
 
         {/* Concat + W^O output */}
         <rect x="568" y="108" width="124" height="84" rx="8" fill="#e6e6e4" />
         <text x="630" y="136" textAnchor="middle" fill="#111110" fontSize="11.5" fontWeight="600">
-          Concat + W^O
+          {language === 'ja' ? '結合 + W^O' : 'Concat + W^O'}
         </text>
         <line x1="584" y1="146" x2="676" y2="146" stroke="rgba(17,17,17,0.16)" />
         <text x="630" y="164" textAnchor="middle" fill="#3a3936" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
@@ -263,7 +294,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         </text>
 
         {/* Vertical ellipsis between Head 2 and Head h */}
-        <text x="256" y="191" textAnchor="middle" fill="#6d6c66" fontSize="13" fontFamily="JetBrains Mono, monospace">
+        <text x="274" y="189" textAnchor="middle" fill="#6d6c66" fontSize="13" fontFamily="JetBrains Mono, monospace">
           ⋮
         </text>
       </svg>
@@ -306,7 +337,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
           strokeDasharray="5 4"
         />
         <text x="360" y="42" textAnchor="middle" fill="#b8b7b0" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          SLERP arc (constant norm)
+          {language === 'ja' ? 'SLERP 弧（ノルム一定）' : 'SLERP arc (constant norm)'}
         </text>
 
         {/* Linear midpoint chord */}
@@ -356,7 +387,9 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
 
         {/* Right caption for TIES */}
         <text x="32" y="28" fill="#8f8e88" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-          Linear mode connectivity · Shared loss basin
+          {language === 'ja'
+            ? '線形モード接続性 · 共通の低損失領域'
+            : 'Linear mode connectivity · Shared low-loss region'}
         </text>
       </svg>
     );
@@ -402,8 +435,8 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         <rect x="1" y="1" width="718" height="290" rx="14" fill="#141414" stroke="rgba(255,255,255,0.08)" />
         <text x="28" y="28" fill="#8f8e88" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
           {language === 'ja'
-            ? '例: しきい値 |τ| ≥ 0.4 で 3つのタスクベクトル (w₁…w₄) を統合'
-            : 'Example: merging 3 task vectors (w₁…w₄) with threshold |τ| ≥ 0.4'}
+            ? '例: しきい値 |τ| ≥ 0.4 のもとで、3つのタスクベクトルを4つのパラメータ次元 (w₁…w₄) について統合'
+            : 'Example: merging 3 task vectors across 4 parameter dimensions (w₁…w₄) with threshold |τ| ≥ 0.4'}
         </text>
 
         {/* Panel 0: Raw deltas */}
@@ -670,7 +703,9 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
 
       <rect x="1" y="1" width="718" height="263" rx="14" fill="#141414" stroke="rgba(255,255,255,0.08)" />
       <text x="28" y="28" fill="#8f8e88" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
-        Raw bytes (T) → Dynamic Chunking (M &lt; T) → Dechunking (T)
+        {language === 'ja'
+          ? '生バイト列 (T) → 動的チャンキング (M &lt; T) → デチャンキング (T)'
+          : 'Raw bytes (T) → Dynamic Chunking (M &lt; T) → Dechunking (T)'}
       </text>
 
       {/* Bottom byte-level row */}
@@ -692,7 +727,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         markerEnd="url(#arrow-h)"
       />
       <text x="360" y="224" textAnchor="middle" fill="#777670" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-        byte-level residual skip
+        {language === 'ja' ? 'バイトレベルの残差スキップ' : 'byte-level residual skip'}
       </text>
 
       {/* Router module */}
@@ -705,7 +740,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         p_t = ½(1−cos)
       </text>
       <text x="244" y="140" textAnchor="middle" fill="#8f8e88" fontSize="9" fontFamily="JetBrains Mono, monospace">
-        b_t = 1 if p_t ≥ 0.5
+        {language === 'ja' ? 'p_t ≥ 0.5 なら b_t = 1' : 'b_t = 1 if p_t ≥ 0.5'}
       </text>
 
       {/* Main network (compressed) */}
@@ -716,7 +751,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         {language === 'ja' ? '主ネットワーク' : 'Main Network'}
       </text>
       <text x="394" y="97" textAnchor="middle" fill="#4f4e4a" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-        M chunks (L_ratio)
+        {language === 'ja' ? 'M 個のチャンク (L_ratio)' : 'M chunks (L_ratio)'}
       </text>
 
       {/* Upsample + Smoothing EMA */}
@@ -724,7 +759,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
       {/* p_t guidance arrow directly into Smoothing */}
       <path d="M 244 148 L 244 162 L 516 162 L 516 150" fill="none" stroke="rgba(240,239,233,0.3)" strokeWidth="1.1" strokeDasharray="3 3" markerEnd="url(#arrow-h)" />
       <text x="380" y="157" textAnchor="middle" fill="#8f8e88" fontSize="9" fontFamily="JetBrains Mono, monospace">
-        p_t gradient path
+        {language === 'ja' ? 'p_t の勾配経路' : 'p_t gradient path'}
       </text>
 
       <rect x="482" y="84" width="102" height="64" rx="8" fill="#1c1c1c" stroke="rgba(255,255,255,0.22)" />
@@ -735,7 +770,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         EMA(ẑ_t, p_t)
       </text>
       <text x="533" y="140" textAnchor="middle" fill="#8f8e88" fontSize="9" fontFamily="JetBrains Mono, monospace">
-        upsample → T
+        {language === 'ja' ? 'アップサンプル → T' : 'upsample → T'}
       </text>
 
       {/* Decoder */}
@@ -745,7 +780,7 @@ export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) 
         {language === 'ja' ? 'デコーダ' : 'Decoder'}
       </text>
       <text x="637" y="213" textAnchor="middle" fill="#8f8e88" fontSize="10" fontFamily="JetBrains Mono, monospace">
-        next byte logits
+        {language === 'ja' ? '次のバイトのロジット' : 'next byte logits'}
       </text>
     </svg>
   );

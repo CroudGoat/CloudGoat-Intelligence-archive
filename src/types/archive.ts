@@ -16,6 +16,7 @@ export type ContentBlock =
   | {
       type: 'subheading';
       text: string;
+      level?: 3 | 4;
     }
   | {
       type: 'paragraph';

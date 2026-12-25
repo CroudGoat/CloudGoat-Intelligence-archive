@@ -1,5 +1,5 @@
-import { parseArticleMarkdown } from '../lib/markdownParser';
-import type { Article, Language } from '../types/archive';
+import { buildArticles } from './buildArticles';
+import type { Article } from '../types/archive';
 
 /**
  * Automatically loads and parses every Markdown article under
@@ -13,35 +13,7 @@ const markdownModules = import.meta.glob('../content/articles/*/*.md', {
   import: 'default',
 }) as Record<string, string>;
 
-const articleMap = new Map<string, Partial<Record<Language, ReturnType<typeof parseArticleMarkdown>>>>();
-
-for (const [path, raw] of Object.entries(markdownModules)) {
-  const match = path.match(/\/content\/articles\/([^/]+)\/(en|ja)\.md$/);
-  if (!match) continue;
-  const [, folderSlug, lang] = match as [string, string, Language];
-  const parsed = parseArticleMarkdown(raw, folderSlug);
-  const existing = articleMap.get(folderSlug) ?? {};
-  existing[lang] = parsed;
-  articleMap.set(folderSlug, existing);
-}
-
-export const ARTICLES: Article[] = Array.from(articleMap.entries())
-  .map(([folderSlug, entry]) => {
-    const primary = entry.en ?? entry.ja;
-    if (!primary) return null;
-    const enLocale = entry.en?.locale ?? primary.locale;
-    const jaLocale = entry.ja?.locale ?? primary.locale;
-    return {
-      ...primary.meta,
-      slug: primary.meta.slug || folderSlug,
-      locales: {
-        en: enLocale,
-        ja: jaLocale,
-      },
-    } satisfies Article;
-  })
-  .filter((a): a is Article => a !== null)
-  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export const ARTICLES: Article[] = buildArticles(markdownModules);
 
 export function getArticleBySlug(slug: string): Article | undefined {
   return ARTICLES.find((a) => a.slug === slug);

@@ -79,7 +79,7 @@ $$
 caption: Because each head uses $d_k = d_{\mathrm{model}} / h$, total FLOPs $h \cdot O(n^2 d_k) = O(n^2 d_{\mathrm{model}})$ match a single full-width head.
 
 :::diagram multi-head-split
-Fig. 2 — Tensor flow through Multi-Head Attention: input $X$ ($[B, T, 512]$) splits across 8 parallel heads of size $d_k = 64$, masks future positions ($j > i$) with $-\infty$ in the $T \times T$ causal matrix, then concatenates and projects through $W^O$ back to $[B, T, 512]$.
+Fig. 2 — Tensor flow through Multi-Head Attention: input $X$ ($[B, T, 512]$) is linearly projected with $W^Q$, $W^K$, and $W^V$, then split across 8 parallel heads of size $d_k = 64$. Each head masks future positions ($j > i$) with $-\infty$ in the $T \times T$ causal matrix, after which the heads are concatenated and projected through $W^O$ back to $[B, T, 512]$.
 :::
 
 Think of it as eight specialists reading the same passage through different lenses and combining their notes through $W^O$—at nearly identical compute cost to one broad pass.

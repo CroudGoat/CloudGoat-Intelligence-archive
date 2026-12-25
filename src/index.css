@@ -71,6 +71,12 @@ input[type="range"].archive-slider {
   outline: none;
 }
 
+input[type="range"].archive-slider:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 6px;
+  border-radius: 9999px;
+}
+
 input[type="range"].archive-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -80,6 +86,10 @@ input[type="range"].archive-slider::-webkit-slider-thumb {
   background: var(--color-archive-ink);
   cursor: pointer;
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].archive-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.2);
 }
 
 input[type="range"].archive-slider::-webkit-slider-thumb:hover {
@@ -93,6 +103,10 @@ input[type="range"].archive-slider::-moz-range-thumb {
   border-radius: 9999px;
   background: var(--color-archive-ink);
   cursor: pointer;
+}
+
+input[type="range"].archive-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.2);
 }
 
 @keyframes archiveFadeIn {

@@ -94,6 +94,8 @@ export function stripTexToPlain(tex: string): string {
 export function stripInlineMarkdown(text: string): string {
   return text
     .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\$([^$\n]+)\$/g, (_, expr: string) => stripTexToPlain(expr))
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
@@ -222,18 +224,74 @@ function slugifyHeading(heading: string, fallback: string): string {
 }
 
 function parseTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
+  const trimmed = line.trim();
+  const cells: string[] = [];
+  let current = '';
+  let inCode = false;
+  let mathFence: 0 | 1 | 2 = 0;
+
+  const pushCell = () => {
+    cells.push(current.trim());
+    current = '';
+  };
+
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+
+    if (ch === '\\' && i + 1 < trimmed.length) {
+      const next = trimmed[i + 1];
+      if (next === '|' && !inCode && mathFence === 0) {
+        current += '|';
+      } else {
+        current += ch + next;
+      }
+      i++;
+      continue;
+    }
+
+    if (ch === '`' && mathFence === 0) {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+
+    if (ch === '$' && !inCode) {
+      if (mathFence === 0) {
+        mathFence = trimmed[i + 1] === '$' ? 2 : 1;
+        current += ch;
+        if (mathFence === 2) {
+          current += '$';
+          i++;
+        }
+      } else if (mathFence === 2 && trimmed[i + 1] === '$') {
+        mathFence = 0;
+        current += '$$';
+        i++;
+      } else {
+        mathFence = 0;
+        current += ch;
+      }
+      continue;
+    }
+
+    if (ch === '|' && mathFence === 0 && !inCode) {
+      pushCell();
+      continue;
+    }
+
+    current += ch;
+  }
+  pushCell();
+
+  if (trimmed.startsWith('|') && cells[0] === '') cells.shift();
+  if (trimmed.endsWith('|') && cells[cells.length - 1] === '') cells.pop();
+  return cells;
 }
 
 function isTableSeparator(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
-  return parseTableRow(trimmed).every((cell) => /^:?-{2,}:?$/.test(cell));
+  return parseTableRow(trimmed).every((cell) => /^:?-+:?$/.test(cell));
 }
 
 function parseSectionHeading(line: string, index: number): {
@@ -269,8 +327,7 @@ function parseSectionHeading(line: string, index: number): {
 function isBlockStart(line: string): boolean {
   const trimmed = line.trim();
   return (
-    trimmed.startsWith('## ') ||
-    trimmed.startsWith('### ') ||
+    /^#{2,4}\s/.test(trimmed) ||
     trimmed.startsWith('```') ||
     trimmed.startsWith('$$') ||
     trimmed.startsWith(':::note') ||
@@ -285,7 +342,7 @@ function isBlockStart(line: string): boolean {
  * Parses article Markdown body into structured sections and content blocks.
  * Never outputs raw HTML—every block maps directly to typed React components.
  */
-function parseBody(body: string): ArticleSection[] {
+function parseBody(body: string, sourceSlug: string): ArticleSection[] {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   const sections: ArticleSection[] = [];
   let currentSection: ArticleSection | null = null;
@@ -322,11 +379,13 @@ function parseBody(body: string): ArticleSection[] {
       continue;
     }
 
-    // Subheading: `### Subheading`
-    if (trimmed.startsWith('### ')) {
+    // Subheading: `### Subheading` or `#### Subheading`
+    const subheadingMatch = trimmed.match(/^(#{3,4})\s+(.*)$/);
+    if (subheadingMatch) {
       ensureSection().blocks.push({
         type: 'subheading',
-        text: trimmed.slice(4).trim(),
+        text: subheadingMatch[2].trim(),
+        level: subheadingMatch[1].length === 4 ? 4 : 3,
       });
       i++;
       continue;
@@ -423,13 +482,14 @@ function parseBody(body: string): ArticleSection[] {
         i++;
       }
       if (i < lines.length) i++; // skip closing :::
-      if (VALID_DIAGRAMS.has(rawId)) {
-        ensureSection().blocks.push({
-          type: 'diagram',
-          diagramId: rawId,
-          caption: capLines.filter(Boolean).join(' '),
-        });
+      if (!VALID_DIAGRAMS.has(rawId)) {
+        throw new Error(`Unknown diagram id "${rawId}" in ${sourceSlug}`);
       }
+      ensureSection().blocks.push({
+        type: 'diagram',
+        diagramId: rawId,
+        caption: capLines.filter(Boolean).join(' '),
+      });
       continue;
     }
 
@@ -498,7 +558,12 @@ function parseBody(body: string): ArticleSection[] {
         text: paraLines.join(' '),
       });
     } else {
-      // Safety advance so malformed single lines never cause infinite loops
+      // Preserve block-like lines that did not open a recognised block (e.g. a pipe-leading
+      // line that is not a valid table) instead of silently dropping them.
+      ensureSection().blocks.push({
+        type: 'paragraph',
+        text: trimmed,
+      });
       i++;
     }
   }
@@ -526,10 +591,11 @@ export function parseArticleMarkdown(
     return [];
   };
 
-  const rawCategory = str('category', 'architecture') as ArticleCategory;
-  const category: ArticleCategory = VALID_CATEGORIES.has(rawCategory)
-    ? rawCategory
-    : 'architecture';
+  const rawCategory = str('category');
+  if (!VALID_CATEGORIES.has(rawCategory as ArticleCategory)) {
+    throw new Error(`Invalid or missing category "${rawCategory}" in ${fallbackSlug}`);
+  }
+  const category = rawCategory as ArticleCategory;
 
   const references = strList('references')
     .map(parseReferenceLine)
@@ -552,7 +618,7 @@ export function parseArticleMarkdown(
       categoryLabel: str('categoryLabel', ''),
       readTime: str('readTime', ''),
       keywords: strList('keywords'),
-      sections: parseBody(body),
+      sections: parseBody(body, fallbackSlug),
       references,
     },
   };

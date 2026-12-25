@@ -2,14 +2,99 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy } from 'lucide-react';
 import type { Article, ContentBlock, Language } from '../types/archive';
 import type { UiStrings } from '../lib/i18n';
+import { stripInlineMarkdown } from '../lib/markdownParser';
 import { ArchitectureDiagram } from './ArchitectureDiagrams';
 import { MathTex } from './MathTex';
 
 /**
- * Safely renders **bold**, *italic*, `code`, and inline TeX `$...$` as React nodes
- * without raw HTML injection. Supports nested math/code inside bold and italic.
+ * Finds the closing `$` of inline TeX, rejecting currency ranges such as `$5–$10`.
+ * Returns -1 when no valid inline math starts at `start`.
  */
-function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
+export function findInlineMathEnd(text: string, start: number): number {
+  if (text[start] !== '$' || text[start + 1] === '$') return -1;
+  if (text[start + 1] === undefined || /\s/.test(text[start + 1])) return -1;
+
+  let end = start + 1;
+  while (end < text.length) {
+    if (text[end] === '\\' && end + 1 < text.length) {
+      end += 2;
+      continue;
+    }
+    if (text[end] === '\n') return -1;
+    if (text[end] === '$') break;
+    end++;
+  }
+
+  if (end <= start + 1 || end >= text.length) return -1;
+  if (/\s/.test(text[end - 1])) return -1;
+
+  const expression = text.slice(start + 1, end);
+  if (/^\d/.test(expression) && /\d/.test(text[end + 1] ?? '')) return -1;
+  return end;
+}
+
+function sanitizeInlineUrl(raw: string, allowMailto: boolean): string | null {
+  const url = raw.trim();
+  if (!url) return null;
+  const scheme = url.match(/^([a-z][a-z0-9+.-]*):/i)?.[1].toLowerCase();
+  if (!scheme) return url;
+  if (scheme === 'http' || scheme === 'https') return url;
+  if (allowMailto && scheme === 'mailto') return url;
+  return null;
+}
+
+function parseInlineLink(
+  text: string,
+  bracketStart: number
+): { label: string; url: string; end: number } | null {
+  let depth = 0;
+  let close = -1;
+  for (let i = bracketStart; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (text[i] === '[') {
+      depth++;
+    } else if (text[i] === ']') {
+      depth--;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1 || text[close + 1] !== '(') return null;
+
+  let parenDepth = 0;
+  let end = -1;
+  for (let i = close + 2; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (text[i] === '(') {
+      parenDepth++;
+    } else if (text[i] === ')') {
+      if (parenDepth === 0) {
+        end = i;
+        break;
+      }
+      parenDepth--;
+    }
+  }
+  if (end === -1) return null;
+
+  const url = text.slice(close + 2, end).trim();
+  if (!url) return null;
+  return { label: text.slice(bracketStart + 1, close), url, end: end + 1 };
+}
+
+/**
+ * Safely renders **bold**, *italic*, `code`, links, images, and inline TeX `$...$`
+ * as React nodes without raw HTML injection.
+ */
+export function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let buffer = '';
   let i = 0;
@@ -31,6 +116,50 @@ function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
       continue;
     }
 
+    // Image `![alt](url)`
+    if (ch === '!' && text[i + 1] === '[') {
+      const link = parseInlineLink(text, i + 1);
+      const url = link ? sanitizeInlineUrl(link.url, false) : null;
+      if (link && url) {
+        flush();
+        nodes.push(
+          <img
+            key={`${keyPrefix}-img-${i}`}
+            src={url}
+            alt={stripInlineMarkdown(link.label)}
+            loading="lazy"
+            decoding="async"
+            className="inline-block max-w-full h-auto rounded-[12px] border border-[var(--color-archive-line)] align-middle"
+          />
+        );
+        i = link.end;
+        continue;
+      }
+    }
+
+    // Link `[label](url)`
+    if (ch === '[') {
+      const link = parseInlineLink(text, i);
+      const url = link ? sanitizeInlineUrl(link.url, true) : null;
+      if (link && url) {
+        const external = /^https?:\/\//i.test(url);
+        flush();
+        nodes.push(
+          <a
+            key={`${keyPrefix}-l-${i}`}
+            href={url}
+            target={external ? '_blank' : undefined}
+            rel={external ? 'noreferrer noopener' : undefined}
+            className="underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors break-words"
+          >
+            {parseInlineNodes(link.label, `${keyPrefix}-l-${i}`)}
+          </a>
+        );
+        i = link.end;
+        continue;
+      }
+    }
+
     // Inline code `` `...` ``
     if (ch === '`') {
       const end = text.indexOf('`', i + 1);
@@ -49,22 +178,10 @@ function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
-    // Inline TeX `$...$` (ignore single `$`, `$$`, or leading/trailing whitespace like `$5 and $10`)
-    if (ch === '$' && text[i + 1] !== '$' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
-      let end = i + 1;
-      while (end < text.length) {
-        if (text[end] === '\\' && end + 1 < text.length) {
-          end += 2;
-          continue;
-        }
-        if (text[end] === '\n') {
-          end = -1;
-          break;
-        }
-        if (text[end] === '$') break;
-        end++;
-      }
-      if (end > i + 1 && end < text.length && !/\s/.test(text[end - 1])) {
+    // Inline TeX `$...$`
+    if (ch === '$') {
+      const end = findInlineMathEnd(text, i);
+      if (end !== -1) {
         const expr = text.slice(i + 1, end);
         flush();
         nodes.push(<MathTex key={`${keyPrefix}-m-${i}`} tex={expr} displayMode={false} />);
@@ -199,12 +316,18 @@ function RenderBlock({
   language: Language;
 }) {
   switch (block.type) {
-    case 'subheading':
+    case 'subheading': {
+      const Heading = block.level === 4 ? 'h4' : 'h3';
+      const headingClass =
+        block.level === 4
+          ? 'mt-6 sm:mt-7 mb-2 text-[15px] sm:text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug'
+          : 'mt-7 sm:mt-8 mb-2.5 sm:mb-3 text-[16.5px] sm:text-[17.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug';
       return (
-        <h3 className="mt-7 sm:mt-8 mb-2.5 sm:mb-3 text-[16.5px] sm:text-[17.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug">
+        <Heading className={headingClass}>
           <InlineText text={block.text} />
-        </h3>
+        </Heading>
       );
+    }
 
     case 'paragraph':
       return (
@@ -420,6 +543,8 @@ export function ArticleReaderView({
                 <button
                   type="button"
                   onClick={onToggleBookmark}
+                  aria-label={`${isBookmarked ? strings.savedBookmark : strings.saveBookmark} — ${loc.title}`}
+                  aria-pressed={isBookmarked}
                   className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isBookmarked
                       ? 'bg-[var(--color-archive-ink)] text-[#0e0e0e] border-transparent font-medium'
@@ -431,7 +556,7 @@ export function ArticleReaderView({
                 </button>
               </div>
 
-              <h1 className="text-[28px] sm:text-[36px] lg:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.16] [text-wrap:balance]">
+              <h1 tabIndex={-1} className="text-[28px] sm:text-[36px] lg:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.16] [text-wrap:balance]">
                 {loc.title}
               </h1>
 
@@ -515,7 +640,7 @@ export function ArticleReaderView({
 
             {/* Previous / Next navigation */}
             <nav
-              aria-label="Article navigation"
+              aria-label={strings.articleNavigationLabel}
               className="mt-14 pt-8 border-t border-[var(--color-archive-line)] grid grid-cols-1 sm:grid-cols-2 gap-6"
             >
               <div>
