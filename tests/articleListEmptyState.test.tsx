@@ -11,7 +11,9 @@ const renderEmpty = (mode: 'recent' | 'bookmarks') =>
       language="en"
       strings={UI_STRINGS.en}
       bookmarkedIds={new Set()}
+      completedIds={new Set()}
       onToggleBookmark={() => {}}
+      onToggleComplete={() => {}}
       onOpenArticle={() => {}}
     />
   );

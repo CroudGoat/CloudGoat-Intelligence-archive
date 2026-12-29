@@ -6,11 +6,51 @@ import { getTagLabel } from '../data/tags';
 import { ArchitectureDiagram } from './ArchitectureDiagrams';
 import { MathTex } from './MathTex';
 
+function isSafeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+  } catch {
+    return false;
+  }
+}
+
+export function findInlineMathEnd(text: string, start: number): number {
+  if (text[start] !== '$' || text[start + 1] === '$' || text[start + 1] === undefined) {
+    return -1;
+  }
+  if (/\s/.test(text[start + 1])) return -1;
+
+  let end = start + 1;
+  while (end < text.length) {
+    if (text[end] === '\\' && end + 1 < text.length) {
+      end += 2;
+      continue;
+    }
+    if (text[end] === '\n') return -1;
+    if (text[end] === '$') {
+      if (/\s/.test(text[end - 1])) return -1;
+      const inner = text.slice(start + 1, end);
+      // Treat currency values/ranges like `$5-$10` or `$5 and $10` as plain text.
+      if (/^\d[\d.,]*\s*[-–—]$/.test(inner)) return -1;
+      if (/^\d[\d.,]*\s+[a-zA-Z]+(\s|$)/.test(inner)) return -1;
+      return end;
+    }
+    end++;
+  }
+  return -1;
+}
+
 /**
- * Safely renders **bold**, *italic*, `code`, and inline TeX `$...$` as React nodes
- * without raw HTML injection. Supports nested math/code inside bold and italic.
+ * Safely renders **bold**, *italic*, `code`, inline TeX `$...$`, links, and images
+ * as React nodes without raw HTML injection. Supports nested math/code inside bold and italic.
  */
-function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
+export function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let buffer = '';
   let i = 0;
@@ -50,22 +90,65 @@ function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
-    // Inline TeX `$...$` (ignore single `$`, `$$`, or leading/trailing whitespace like `$5 and $10`)
-    if (ch === '$' && text[i + 1] !== '$' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
-      let end = i + 1;
-      while (end < text.length) {
-        if (text[end] === '\\' && end + 1 < text.length) {
-          end += 2;
-          continue;
+    // Markdown image `![alt](url)`
+    if (ch === '!' && text[i + 1] === '[') {
+      const altEnd = text.indexOf(']', i + 2);
+      if (altEnd !== -1 && text[altEnd + 1] === '(') {
+        const urlEnd = text.indexOf(')', altEnd + 2);
+        if (urlEnd !== -1) {
+          const alt = text.slice(i + 2, altEnd);
+          const url = text.slice(altEnd + 2, urlEnd).trim();
+          if (isSafeUrl(url)) {
+            flush();
+            nodes.push(
+              <img
+                key={`${keyPrefix}-img-${i}`}
+                src={url}
+                alt={alt}
+                loading="lazy"
+                className="max-w-full h-auto rounded border border-[var(--color-archive-line)] my-2"
+              />
+            );
+            i = urlEnd + 1;
+            continue;
+          }
         }
-        if (text[end] === '\n') {
-          end = -1;
-          break;
-        }
-        if (text[end] === '$') break;
-        end++;
       }
-      if (end > i + 1 && end < text.length && !/\s/.test(text[end - 1])) {
+    }
+
+    // Markdown link `[label](url)`
+    if (ch === '[') {
+      const labelEnd = text.indexOf(']', i + 1);
+      if (labelEnd !== -1 && text[labelEnd + 1] === '(') {
+        const urlEnd = text.indexOf(')', labelEnd + 2);
+        if (urlEnd !== -1) {
+          const label = text.slice(i + 1, labelEnd);
+          const url = text.slice(labelEnd + 2, urlEnd).trim();
+          if (isSafeUrl(url)) {
+            const isExternal = /^https?:\/\//i.test(url);
+            flush();
+            nodes.push(
+              <a
+                key={`${keyPrefix}-a-${i}`}
+                href={url}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noreferrer noopener' : undefined}
+                className="underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors"
+              >
+                {parseInlineNodes(label, `${keyPrefix}-a-${i}`)}
+              </a>
+            );
+            i = urlEnd + 1;
+            continue;
+          }
+        }
+      }
+    }
+
+    // Inline TeX `$...$` (ignore single `$`, `$$`, leading/trailing whitespace, and currency ranges)
+    if (ch === '$') {
+      const end = findInlineMathEnd(text, i);
+      if (end > i + 1) {
         const expr = text.slice(i + 1, end);
         flush();
         nodes.push(<MathTex key={`${keyPrefix}-m-${i}`} tex={expr} displayMode={false} />);

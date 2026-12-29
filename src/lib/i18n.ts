@@ -11,6 +11,8 @@ export interface UiStrings {
   backHome: string;
   recentHeading: string;
   recentSubtitle: string;
+  recentEmptyTitle: string;
+  recentEmptyBody: string;
   bookmarksHeading: string;
   bookmarksSubtitle: string;
   bookmarksEmptyTitle: string;
@@ -22,6 +24,8 @@ export interface UiStrings {
   resultsCount: (count: number) => string;
   noResultsTitle: string;
   noResultsBody: string;
+  searchPromptTitle: string;
+  searchPromptBody: string;
   trySearching: string;
   suggestedQueries: string[];
   bm25ScoreLabel: string;
@@ -29,6 +33,9 @@ export interface UiStrings {
   rankingDetails: string;
   hideDetails: string;
   bm25FormulaHint: string;
+  k1Label: string;
+  bLabel: string;
+  tokensLabel: string;
   docLengthLabel: string;
   avgDocLengthLabel: string;
   resetParams: string;
@@ -74,6 +81,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     backHome: 'Home',
     recentHeading: 'Recent Updates',
     recentSubtitle: 'Long-form reading notes on the ideas, proofs, and quirks behind modern AI.',
+    recentEmptyTitle: 'No articles yet',
+    recentEmptyBody: 'New monographs will appear here as they are added to the archive.',
     bookmarksHeading: 'Bookmarks',
     bookmarksSubtitle: 'Kept locally in this browser for a second read.',
     bookmarksEmptyTitle: 'Nothing saved yet',
@@ -90,6 +99,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     resultsCount: (count) => `${count} ${count === 1 ? 'article' : 'articles'} ranked by BM25`,
     noResultsTitle: 'No matching articles found',
     noResultsBody: 'Try different technical terms, model names, or concepts from the archive.',
+    searchPromptTitle: 'Search the archive',
+    searchPromptBody: 'Enter a concept, paper title, or mathematical term to rank monographs locally with BM25.',
     trySearching: 'Suggested queries',
     suggestedQueries: ['softmax', 'SLERP', 'dynamic chunking', 'TIES-Merging', 'BPE', 'positional encoding'],
     bm25ScoreLabel: 'BM25',
@@ -97,6 +108,9 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     rankingDetails: 'BM25 scoring details',
     hideDetails: 'Hide scoring details',
     bm25FormulaHint: 'Okapi BM25 with non-negative Lucene IDF across weighted title, heading, keyword, and body fields.',
+    k1Label: 'k1 (TF saturation)',
+    bLabel: 'b (length norm)',
+    tokensLabel: 'tokens',
     docLengthLabel: 'Doc length',
     avgDocLengthLabel: 'Avg length',
     resetParams: 'Reset defaults',
@@ -140,6 +154,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     backHome: 'ホーム',
     recentHeading: '最近の更新',
     recentSubtitle: 'AI・ML・LLMの数理と発想を、手を動かしながらたどる解説ノート。',
+    recentEmptyTitle: 'まだ記事がありません',
+    recentEmptyBody: '新しい解説ノートが追加されると、ここに表示されます。',
     bookmarksHeading: 'ブックマーク',
     bookmarksSubtitle: 'あとで読み返したい記事を、このブラウザに残しておけます。',
     bookmarksEmptyTitle: 'まだ何も保存されていません',
@@ -156,6 +172,8 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     resultsCount: (count) => `BM25スコア順に ${count} 件表示`,
     noResultsTitle: '一致する記事が見つかりませんでした',
     noResultsBody: '別の専門用語やモデル名、英語または日本語のキーワードで試してみてください。',
+    searchPromptTitle: 'アーカイブを検索',
+    searchPromptBody: '概念名や論文タイトル、数理用語を入力すると、ブラウザ内のBM25で記事を順位付けします。',
     trySearching: '検索キーワードの例',
     suggestedQueries: ['自己注意', 'タスクベクトル', '動的チャンキング', 'TIES-Merging', 'トークナイザー', 'SLERP'],
     bm25ScoreLabel: 'BM25',
@@ -163,6 +181,9 @@ export const UI_STRINGS: Record<Language, UiStrings> = {
     rankingDetails: 'BM25スコアの内訳',
     hideDetails: '内訳を閉じる',
     bm25FormulaHint: 'タイトル・見出し・キーワード・本文に重み付けを行い、非負Lucene IDFを用いたOkapi BM25で順位付けしています。',
+    k1Label: 'k1（TF飽和）',
+    bLabel: 'b（文書長補正）',
+    tokensLabel: 'トークン',
     docLengthLabel: '文書長',
     avgDocLengthLabel: '平均文書長',
     resetParams: '初期値に戻す',

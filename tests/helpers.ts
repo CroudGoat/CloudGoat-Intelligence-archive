@@ -76,6 +76,9 @@ export function makeArticle({
     updatedAt: '2025-01-02',
     paperRef: 'Test paper',
     authors: 'Test Author',
+    tags: [],
+    buildsOn: [],
+    related: [],
     locales: { en: locale, ja: locale },
   };
 }

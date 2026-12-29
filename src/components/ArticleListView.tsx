@@ -214,10 +214,18 @@ export function ArticleListView({
         <div className="py-20 space-y-4">
           <SalviaMark className="w-7 h-7 opacity-70" />
           <h2 className="text-[20px] font-medium text-[var(--color-archive-ink)]">
-            {mode === 'bookmarks' ? strings.bookmarksEmptyTitle : strings.noResultsTitle}
+            {mode === 'bookmarks'
+              ? strings.bookmarksEmptyTitle
+              : hasActiveFilter
+                ? strings.noResultsTitle
+                : strings.recentEmptyTitle}
           </h2>
           <p className="text-[15px] text-[var(--color-archive-muted)] max-w-[48ch] leading-relaxed">
-            {mode === 'bookmarks' ? strings.bookmarksEmptyBody : strings.noResultsBody}
+            {mode === 'bookmarks'
+              ? strings.bookmarksEmptyBody
+              : hasActiveFilter
+                ? strings.noResultsBody
+                : strings.recentEmptyBody}
           </p>
           {mode === 'bookmarks' && onBrowseRecent && (
             <button

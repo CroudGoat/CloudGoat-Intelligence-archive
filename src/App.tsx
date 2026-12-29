@@ -438,6 +438,7 @@ export default function App() {
         {view === 'search' && (
           <Bm25ResultsView
             query={searchQuery}
+            resultQuery={committedQuery}
             onQueryChange={handleSearchInputChange}
             onSearchSubmit={handleSearchSubmit}
             results={searchResults}
