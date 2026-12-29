@@ -7,7 +7,7 @@ publishedAt: 2026-12-29
 updatedAt: 2026-12-29
 paperRef: "Cover & Thomas (2006) · MacKay (2003) · Polyanskiy & Wu (2025)"
 authors: "Claude E. Shannon, Thomas M. Cover, Joy A. Thomas, David J. C. MacKay, Yury Polyanskiy, Yihong Wu"
-title: "Information Theory Roadmap (Revised) — A 7-Part Map via Compression and LLMs"
+title: "Information Theory Roadmap — A 7-Part Map via Compression and LLMs"
 subtitle: "A different route through Shannon theory: start with surprise, compression, and prediction instead of wireless links."
 summary: "Opening a classic communications textbook at page one is a reliable way to run out of steam before ever reaching entropy coding, rate-distortion, or language models. This seven-part map rearranges Cover & Thomas, MacKay, and Polyanskiy & Wu into a proof-honest trail that walks from basic surprise to modern machine learning."
 categoryLabel: "Information Theory"
@@ -65,7 +65,7 @@ When you select the `Information Theory` tab in Recent Updates, these seven note
 
 | Part | Topic | Primary References (C&T 2nd ed.) | Where It Appears in LLMs & ML | Passing Milestone |
 | --- | --- | --- | --- | --- |
-| Part 00 | Revised Roadmap & Math Map | Overview & textbook alignment | Big-picture map | Clear sequence and prerequisite map |
+| Part 00 | Roadmap & Math Map | Overview & textbook alignment | Big-picture map | Clear sequence and prerequisite map |
 | Part 01 | Foundations & Divergences | C&T Ch. 2 | Cross-entropy, PPL/BPB, distillation, RLHF KL | Closed-book proofs of KL ≥ 0, chain rule, DPI, Fano |
 | Part 02 | AEP & Source Coding | C&T Ch. 3–5 + ANS/rANS | Typical sampling, LLM compression, entropy coding | Typical-set theorems, Kraft, arithmetic & rANS |
 | Part 03 | Universal Prediction & MDL | C&T Ch. 13 + MacKay + Bits-Back | In-context learning, induction heads, BPE, VAEs | LZ/PPM/CTW mixture, BPE as MDL, Bits-Back |

@@ -24,7 +24,7 @@ export function InformationTheoryDiagram({
 
   if (id === 'it-roadmap-flow') {
     const topNodes = [
-      { x: 26, code: '00', title: ja ? '改訂ロードマップ' : 'Roadmap', sub: ja ? '数学・章対応表' : 'Math & Ch. Map', highlight: false },
+      { x: 26, code: '00', title: ja ? 'ロードマップ' : 'Roadmap', sub: ja ? '数学・章対応表' : 'Math & Ch. Map', highlight: false },
       { x: 162, code: '01', title: ja ? '情報量とKL' : 'Foundations', sub: ja ? 'H · I · KL · DPI' : 'H · I · KL · DPI', highlight: false },
       { x: 298, code: '02', title: ja ? 'AEPと符号化' : 'Source Coding', sub: ja ? 'Kraft · AC · rANS' : 'Kraft · AC · rANS', highlight: false },
       { x: 434, code: '03', title: ja ? '普遍予測・MDL' : 'Universal Pred.', sub: ja ? 'LZ · CTW · Bits-Back' : 'LZ · CTW · Bits-Back', highlight: false },
@@ -38,8 +38,8 @@ export function InformationTheoryDiagram({
         role="img"
         aria-label={
           ja
-            ? '情報理論カリキュラム改訂ロードマップ（第00部から第06部までの依存関係図）'
-            : 'Revised Information Theory curriculum roadmap from Part 00 to Part 06'
+            ? '情報理論カリキュラムのロードマップ（第00部から第06部までの依存関係図）'
+            : 'Information Theory curriculum roadmap from Part 00 to Part 06'
         }
       >
         <defs>

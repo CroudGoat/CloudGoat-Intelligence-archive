@@ -202,7 +202,7 @@ caption: 各記号・次元・条件（例: $Q \in \mathbb{R}^{n \times d_k}$）
   - `ties-merging-steps` — TIES-Merging（Trim / Elect Sign / Disjoint Merge）の3段階図解
   - `h-net-pipeline` — H-Net の階層型動的チャンキング全体パイプライン
   - `h-net-routing-smoothing` — ルーティング境界判定と EMA スムージングの詳細図解
-  - `it-roadmap-flow` — 情報理論改訂ロードマップ（第00部〜第06部）
+  - `it-roadmap-flow` — 情報理論ロードマップ（第00部〜第06部）
   - `it-entropy-venn-dpi` — I-図・データ処理不等式・KL非対称性
   - `it-kraft-arithmetic` — Kraft接頭辞二分木と算術符号の区間分割
   - `it-ctw-bitsback` — CTW再帰的ベイズ混合とBits-Back循環ループ

@@ -42,13 +42,38 @@ references:
   - "Paninski, L. | 2003 | Estimation of Entropy and Mutual Information | Neural Computation"
 ---
 
-## 01. How Do You Measure Surprise? {#problem}
+## 01. First, What Is Information? {#problem}
 
-Hearing that it rained in August barely registers; hearing that it snowed in July makes you look out the window. If we want a continuous function $I(p)$ that measures the surprise of an event with probability $p \in (0, 1]$, three modest wishes seem reasonable: certainty brings zero surprise ($I(1)=0$), likelier events bring less surprise, and two independent events add cleanly ($I(p_A p_B) = I(p_A) + I(p_B)$).
+In everyday speech, "information" carries meaning, context, emotion, and usefulness. In 1948, Claude Shannon deliberately set meaning aside and asked a narrower, measurable question: **before learning what happened, how uncertain were you, and how unlikely was the outcome?**
 
-Up to a positive constant (which picks your unit), only one continuous family satisfies all three: the negative logarithm $-\log p(x)$. Base $2$ gives **bits**; base $e$ gives **nats**, converting by $\mathrm{bits} = \mathrm{nats} / \ln 2$.
+To feel what **1 bit** means, count Yes/No questions:
 
-In autoregressive LLM pretraining, the per-token loss $-\ln q(x_t \mid x_{<t})$ is this **surprisal**. An unexpected fact or a sudden turn in code spikes the loss and pulls hard on the gradients, whereas `"of"` following `"the"` barely moves a muscle. **Perplexity** ($\mathrm{PPL} = e^{H_{\mathrm{nats}}} = 2^{H_{\mathrm{bits}}}$) exponentiates average surprisal back into a rough branching factor: how many equally plausible words the model feels torn between.
+- A fair coin flip narrows two equally likely outcomes down to one in a single question. Learning "heads" gives **1 bit**.
+- Picking one item uniformly out of eight takes three halving questions ($8 \to 4 \to 2 \to 1$), so learning the answer gives **3 bits** ($\log_2 8 = 3$).
+- With a rigged coin that lands heads 99% of the time, hearing "heads" barely updates anything you did not already expect. Hearing "tails" once in a hundred flips delivers a jolt.
+
+By the same logic, hearing that it rained in August barely registers, while hearing that it snowed in July makes you check the window. **Smaller probability means larger surprise and more information.**
+
+To turn that intuition into arithmetic, ask for a continuous function $I(p)$ over $p \in (0, 1]$ satisfying three modest wishes: certainty carries zero information ($I(1) = 0$), likelier events carry less information, and two independent events add cleanly ($I(p_A p_B) = I(p_A) + I(p_B)$). Up to a positive constant that selects your unit, only one continuous family works: the negative logarithm.
+
+$$ label="Self-Information (Surprisal)"
+I(x) = -\log p(x)
+$$
+caption: Base $2$ gives **bits** (how many binary questions an outcome resolves); base $e$ gives **nats** (convenient for calculus), converting via $\mathrm{bits} = \mathrm{nats} / \ln 2$.
+
+Plugging in a few probabilities helps calibrate the scale:
+
+| Probability $p(x)$ | Intuition | Self-Information (bits) | Self-Information (nats) |
+| --- | --- | --- | --- |
+| $1$ | Already certain | $0$ | $0$ |
+| $1/2$ | One fair coin flip | $1$ | $0.693$ |
+| $1/4$ | Two fair flips / card suit | $2$ | $1.386$ |
+| $1/8$ | One of eight equal choices | $3$ | $2.079$ |
+| $1/100$ | A one-in-a-hundred outcome | $6.644$ | $4.605$ |
+| $1/1000$ | A one-in-a-thousand outcome | $9.966$ | $6.908$ |
+caption: Halving the probability adds 1 bit; even a one-in-a-thousand event carries slightly under 10 bits.
+
+That connects immediately to language models. In autoregressive LLM pretraining, the per-token loss $-\ln q(x_t \mid x_{<t})$ is this **surprisal**. An unexpected fact or a sudden turn in code spikes the loss and pulls hard on the gradients, whereas `"of"` following `"the"` barely moves a muscle. **Perplexity** ($\mathrm{PPL} = e^{H_{\mathrm{nats}}} = 2^{H_{\mathrm{bits}}}$) exponentiates average surprisal back into a rough branching factor: how many equally plausible words the model feels torn between.
 
 ## 02. Two Tools Behind Every Proof Here {#proposal}
 
