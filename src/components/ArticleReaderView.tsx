@@ -1,100 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy } from 'lucide-react';
 import type { Article, ContentBlock, Language } from '../types/archive';
 import type { UiStrings } from '../lib/i18n';
-import { stripInlineMarkdown } from '../lib/markdownParser';
+import { getTagLabel } from '../data/tags';
 import { ArchitectureDiagram } from './ArchitectureDiagrams';
 import { MathTex } from './MathTex';
 
 /**
- * Finds the closing `$` of inline TeX, rejecting currency ranges such as `$5–$10`.
- * Returns -1 when no valid inline math starts at `start`.
+ * Safely renders **bold**, *italic*, `code`, and inline TeX `$...$` as React nodes
+ * without raw HTML injection. Supports nested math/code inside bold and italic.
  */
-export function findInlineMathEnd(text: string, start: number): number {
-  if (text[start] !== '$' || text[start + 1] === '$') return -1;
-  if (text[start + 1] === undefined || /\s/.test(text[start + 1])) return -1;
-
-  let end = start + 1;
-  while (end < text.length) {
-    if (text[end] === '\\' && end + 1 < text.length) {
-      end += 2;
-      continue;
-    }
-    if (text[end] === '\n') return -1;
-    if (text[end] === '$') break;
-    end++;
-  }
-
-  if (end <= start + 1 || end >= text.length) return -1;
-  if (/\s/.test(text[end - 1])) return -1;
-
-  const expression = text.slice(start + 1, end);
-  if (/^\d/.test(expression) && /\d/.test(text[end + 1] ?? '')) return -1;
-  return end;
-}
-
-function sanitizeInlineUrl(raw: string, allowMailto: boolean): string | null {
-  const url = raw.trim();
-  if (!url) return null;
-  const scheme = url.match(/^([a-z][a-z0-9+.-]*):/i)?.[1].toLowerCase();
-  if (!scheme) return url;
-  if (scheme === 'http' || scheme === 'https') return url;
-  if (allowMailto && scheme === 'mailto') return url;
-  return null;
-}
-
-function parseInlineLink(
-  text: string,
-  bracketStart: number
-): { label: string; url: string; end: number } | null {
-  let depth = 0;
-  let close = -1;
-  for (let i = bracketStart; i < text.length; i++) {
-    if (text[i] === '\\') {
-      i++;
-      continue;
-    }
-    if (text[i] === '[') {
-      depth++;
-    } else if (text[i] === ']') {
-      depth--;
-      if (depth === 0) {
-        close = i;
-        break;
-      }
-    }
-  }
-  if (close === -1 || text[close + 1] !== '(') return null;
-
-  let parenDepth = 0;
-  let end = -1;
-  for (let i = close + 2; i < text.length; i++) {
-    if (text[i] === '\\') {
-      i++;
-      continue;
-    }
-    if (text[i] === '(') {
-      parenDepth++;
-    } else if (text[i] === ')') {
-      if (parenDepth === 0) {
-        end = i;
-        break;
-      }
-      parenDepth--;
-    }
-  }
-  if (end === -1) return null;
-
-  const url = text.slice(close + 2, end).trim();
-  if (!url) return null;
-  return { label: text.slice(bracketStart + 1, close), url, end: end + 1 };
-}
-
-/**
- * Safely renders **bold**, *italic*, `code`, links, images, and inline TeX `$...$`
- * as React nodes without raw HTML injection.
- */
-export function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
+function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let buffer = '';
   let i = 0;
@@ -116,50 +32,6 @@ export function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
       continue;
     }
 
-    // Image `![alt](url)`
-    if (ch === '!' && text[i + 1] === '[') {
-      const link = parseInlineLink(text, i + 1);
-      const url = link ? sanitizeInlineUrl(link.url, false) : null;
-      if (link && url) {
-        flush();
-        nodes.push(
-          <img
-            key={`${keyPrefix}-img-${i}`}
-            src={url}
-            alt={stripInlineMarkdown(link.label)}
-            loading="lazy"
-            decoding="async"
-            className="inline-block max-w-full h-auto rounded-[12px] border border-[var(--color-archive-line)] align-middle"
-          />
-        );
-        i = link.end;
-        continue;
-      }
-    }
-
-    // Link `[label](url)`
-    if (ch === '[') {
-      const link = parseInlineLink(text, i);
-      const url = link ? sanitizeInlineUrl(link.url, true) : null;
-      if (link && url) {
-        const external = /^https?:\/\//i.test(url);
-        flush();
-        nodes.push(
-          <a
-            key={`${keyPrefix}-l-${i}`}
-            href={url}
-            target={external ? '_blank' : undefined}
-            rel={external ? 'noreferrer noopener' : undefined}
-            className="underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors break-words"
-          >
-            {parseInlineNodes(link.label, `${keyPrefix}-l-${i}`)}
-          </a>
-        );
-        i = link.end;
-        continue;
-      }
-    }
-
     // Inline code `` `...` ``
     if (ch === '`') {
       const end = text.indexOf('`', i + 1);
@@ -178,10 +50,22 @@ export function parseInlineNodes(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
-    // Inline TeX `$...$`
-    if (ch === '$') {
-      const end = findInlineMathEnd(text, i);
-      if (end !== -1) {
+    // Inline TeX `$...$` (ignore single `$`, `$$`, or leading/trailing whitespace like `$5 and $10`)
+    if (ch === '$' && text[i + 1] !== '$' && text[i + 1] !== undefined && !/\s/.test(text[i + 1])) {
+      let end = i + 1;
+      while (end < text.length) {
+        if (text[end] === '\\' && end + 1 < text.length) {
+          end += 2;
+          continue;
+        }
+        if (text[end] === '\n') {
+          end = -1;
+          break;
+        }
+        if (text[end] === '$') break;
+        end++;
+      }
+      if (end > i + 1 && end < text.length && !/\s/.test(text[end - 1])) {
         const expr = text.slice(i + 1, end);
         flush();
         nodes.push(<MathTex key={`${keyPrefix}-m-${i}`} tex={expr} displayMode={false} />);
@@ -237,13 +121,17 @@ function InlineText({ text }: { text: string }) {
 
 interface ArticleReaderViewProps {
   article: Article;
+  allArticles: Article[];
   prevArticle?: Article;
   nextArticle?: Article;
   language: Language;
   strings: UiStrings;
   isBookmarked: boolean;
+  isCompleted?: boolean;
   onToggleBookmark: () => void;
+  onToggleComplete?: () => void;
   onOpenArticle: (slug: string) => void;
+  onSelectTag: (tagId: string) => void;
   onBackToRecent: () => void;
 }
 
@@ -316,18 +204,12 @@ function RenderBlock({
   language: Language;
 }) {
   switch (block.type) {
-    case 'subheading': {
-      const Heading = block.level === 4 ? 'h4' : 'h3';
-      const headingClass =
-        block.level === 4
-          ? 'mt-6 sm:mt-7 mb-2 text-[15px] sm:text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug'
-          : 'mt-7 sm:mt-8 mb-2.5 sm:mb-3 text-[16.5px] sm:text-[17.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug';
+    case 'subheading':
       return (
-        <Heading className={headingClass}>
+        <h3 className="mt-7 sm:mt-8 mb-2.5 sm:mb-3 text-[16.5px] sm:text-[17.5px] font-semibold tracking-[-0.01em] text-[var(--color-archive-ink)] leading-snug">
           <InlineText text={block.text} />
-        </Heading>
+        </h3>
       );
-    }
 
     case 'paragraph':
       return (
@@ -460,13 +342,17 @@ function RenderBlock({
 
 export function ArticleReaderView({
   article,
+  allArticles,
   prevArticle,
   nextArticle,
   language,
   strings,
   isBookmarked,
+  isCompleted = false,
   onToggleBookmark,
+  onToggleComplete,
   onOpenArticle,
+  onSelectTag,
   onBackToRecent,
 }: ArticleReaderViewProps) {
   const loc = article.locales[language];
@@ -474,6 +360,32 @@ export function ArticleReaderView({
   const [activeSectionId, setActiveSectionId] = useState<string>(
     loc.sections[0]?.id ?? ''
   );
+
+  const connections = useMemo(() => {
+    const bySlug = new Map(allArticles.map((a) => [a.slug, a]));
+    const buildsOn = article.buildsOn
+      .map((slug) => bySlug.get(slug))
+      .filter((a): a is Article => Boolean(a));
+    const builtUponBy = allArticles.filter(
+      (a) => a.slug !== article.slug && a.buildsOn.includes(article.slug)
+    );
+    const directSlugs = new Set([
+      article.slug,
+      ...buildsOn.map((a) => a.slug),
+      ...builtUponBy.map((a) => a.slug),
+    ]);
+    const myTags = new Set(article.tags);
+    const sharedTagArticles = allArticles
+      .filter((a) => !directSlugs.has(a.slug))
+      .map((a) => ({
+        article: a,
+        sharedTags: a.tags.filter((t) => myTags.has(t)),
+      }))
+      .filter((item) => item.sharedTags.length > 0)
+      .sort((a, b) => b.sharedTags.length - a.sharedTags.length);
+
+    return { buildsOn, builtUponBy, sharedTagArticles };
+  }, [article, allArticles]);
 
   useEffect(() => {
     setActiveSectionId(loc.sections[0]?.id ?? '');
@@ -535,28 +447,51 @@ export function ArticleReaderView({
             <header className="pb-8 sm:pb-10 border-b border-[var(--color-archive-line)]">
               <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[var(--color-archive-muted)] tabular-nums">
+                  {typeof article.seriesOrder === 'number' && (
+                    <>
+                      <span className="font-mono text-[11.5px] text-[var(--color-archive-ink)]/90">
+                        {strings.partPrefix(article.seriesOrder)}
+                      </span>
+                      <span aria-hidden="true" className="text-[var(--color-archive-subtle)]">·</span>
+                    </>
+                  )}
                   <span>{loc.categoryLabel}</span>
                   <span aria-hidden="true" className="text-[var(--color-archive-subtle)]">·</span>
                   <span>{strings.updatedLabel} {article.updatedAt}</span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onToggleBookmark}
-                  aria-label={`${isBookmarked ? strings.savedBookmark : strings.saveBookmark} — ${loc.title}`}
-                  aria-pressed={isBookmarked}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isBookmarked
-                      ? 'bg-[var(--color-archive-ink)] text-[#0e0e0e] border-transparent font-medium'
-                      : 'border-[var(--color-archive-line-strong)] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] hover:border-white/30'
-                  }`}
-                >
-                  <Bookmark className="w-3.5 h-3.5" fill={isBookmarked ? 'currentColor' : 'none'} />
-                  <span>{isBookmarked ? strings.savedBookmark : strings.saveBookmark}</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {typeof article.seriesOrder === 'number' && onToggleComplete && (
+                    <button
+                      type="button"
+                      onClick={onToggleComplete}
+                      className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        isCompleted
+                          ? 'bg-[var(--color-archive-ink)] text-[#0e0e0e] border-transparent font-medium'
+                          : 'border-[var(--color-archive-line-strong)] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] hover:border-white/30'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" strokeWidth={isCompleted ? 2.4 : 1.75} />
+                      <span>{isCompleted ? strings.completedLabel : strings.markComplete}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onToggleBookmark}
+                    className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isBookmarked
+                        ? 'bg-[var(--color-archive-ink)] text-[#0e0e0e] border-transparent font-medium'
+                        : 'border-[var(--color-archive-line-strong)] text-[var(--color-archive-muted)] hover:text-[var(--color-archive-ink)] hover:border-white/30'
+                    }`}
+                  >
+                    <Bookmark className="w-3.5 h-3.5" fill={isBookmarked ? 'currentColor' : 'none'} />
+                    <span>{isBookmarked ? strings.savedBookmark : strings.saveBookmark}</span>
+                  </button>
+                </div>
               </div>
 
-              <h1 tabIndex={-1} className="text-[28px] sm:text-[36px] lg:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.16] [text-wrap:balance]">
+              <h1 className="text-[28px] sm:text-[36px] lg:text-[42px] font-semibold tracking-[-0.025em] text-[var(--color-archive-ink)] leading-[1.16] [text-wrap:balance]">
                 {loc.title}
               </h1>
 
@@ -567,6 +502,21 @@ export function ArticleReaderView({
               <div className="mt-5 sm:mt-6 text-[12px] sm:text-[12.5px] text-[var(--color-archive-subtle)] font-mono break-words">
                 {article.paperRef}
               </div>
+
+              {article.tags.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12.5px] text-[var(--color-archive-muted)]">
+                  {article.tags.map((tagId) => (
+                    <button
+                      key={tagId}
+                      type="button"
+                      onClick={() => onSelectTag(tagId)}
+                      className="hover:text-white underline-offset-4 hover:underline decoration-white/40 transition-colors cursor-pointer"
+                    >
+                      #{getTagLabel(tagId, language)}
+                    </button>
+                  ))}
+                </div>
+              )}
             </header>
 
             {/* Mobile & Tablet collapsible Table of Contents */}
@@ -617,8 +567,87 @@ export function ArticleReaderView({
               ))}
             </div>
 
+            {/* Connections */}
+            {(connections.buildsOn.length > 0 ||
+              connections.builtUponBy.length > 0 ||
+              connections.sharedTagArticles.length > 0) && (
+              <section className="mt-14 pt-10 border-t border-[var(--color-archive-line)] space-y-6">
+                <h2 className="text-[15px] font-semibold text-[var(--color-archive-ink)]">
+                  {strings.connectionsHeading}
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {connections.buildsOn.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div className="text-[12px] text-[var(--color-archive-subtle)]">
+                        {strings.buildsOnLabel}
+                      </div>
+                      <ul className="space-y-2">
+                        {connections.buildsOn.map((parent) => (
+                          <li key={parent.id}>
+                            <button
+                              type="button"
+                              onClick={() => onOpenArticle(parent.slug)}
+                              className="text-left text-[14.5px] font-medium text-[var(--color-archive-ink)] hover:text-white underline underline-offset-4 decoration-white/20 hover:decoration-white/70 transition-colors cursor-pointer"
+                            >
+                              {parent.locales[language].title}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {connections.builtUponBy.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div className="text-[12px] text-[var(--color-archive-subtle)]">
+                        {strings.builtUponByLabel}
+                      </div>
+                      <ul className="space-y-2">
+                        {connections.builtUponBy.map((child) => (
+                          <li key={child.id}>
+                            <button
+                              type="button"
+                              onClick={() => onOpenArticle(child.slug)}
+                              className="text-left text-[14.5px] font-medium text-[var(--color-archive-ink)] hover:text-white underline underline-offset-4 decoration-white/20 hover:decoration-white/70 transition-colors cursor-pointer"
+                            >
+                              {child.locales[language].title}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {connections.sharedTagArticles.length > 0 && (
+                  <div className="space-y-2.5 pt-2">
+                    <div className="text-[12px] text-[var(--color-archive-subtle)]">
+                      {strings.sharedTagLinksLabel}
+                    </div>
+                    <ul className="space-y-2">
+                      {connections.sharedTagArticles.map(({ article: other, sharedTags }) => (
+                        <li key={other.id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpenArticle(other.slug)}
+                            className="text-left text-[14px] text-[var(--color-archive-ink)]/90 hover:text-white underline underline-offset-4 decoration-white/20 hover:decoration-white/70 transition-colors cursor-pointer"
+                          >
+                            {other.locales[language].title}
+                          </button>
+                          <span className="text-[11.5px] text-[var(--color-archive-subtle)]">
+                            {sharedTags.map((t) => `#${getTagLabel(t, language)}`).join(' · ')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* References */}
-            <section className="mt-16 pt-10 border-t border-[var(--color-archive-line)]">
+            <section className="mt-14 pt-10 border-t border-[var(--color-archive-line)]">
               <h2 className="text-[15px] font-semibold text-[var(--color-archive-ink)] mb-5">
                 {strings.referencesLabel}
               </h2>
@@ -640,7 +669,7 @@ export function ArticleReaderView({
 
             {/* Previous / Next navigation */}
             <nav
-              aria-label={strings.articleNavigationLabel}
+              aria-label="Article navigation"
               className="mt-14 pt-8 border-t border-[var(--color-archive-line)] grid grid-cols-1 sm:grid-cols-2 gap-6"
             >
               <div>

@@ -7,9 +7,16 @@ updatedAt: 2026-12-23
 paperRef: "Ilharco et al. (2023) · Yadav et al. (2023) · Yu et al. (2024)"
 authors: "Wortsman, Ilharco, Yadav, Yu et al."
 title: "Model Merging"
-subtitle: "Fusing multiple specialist models directly in weight space—with exact geometry, norm proofs, and interference-resolution math."
-summary: "Suppose you have one model trained for coding and another for math. Historically, combining them meant running an ensemble at double the cost or retraining from scratch. Model Merging combines checkpoints derived from the same foundation model directly in weight space, delivering broader capabilities with zero extra inference overhead. This monograph walks rigorously through linear mode connectivity, Model Soups variance reduction, Task Arithmetic, SLERP’s norm-shrinkage proof, TIES-Merging, and DARE."
+subtitle: "Fusing specialist models in weight space, with geometry, norm proofs, and interference math."
+summary: "Suppose you have one model trained for coding and another for math. Historically, combining them meant running an ensemble at double the cost or retraining from scratch. Model Merging blends checkpoints descended from the same foundation model right inside weight space, with zero extra inference overhead. This piece walks through linear mode connectivity, Model Soups variance reduction, Task Arithmetic, SLERP’s norm-shrinkage proof, TIES-Merging, and DARE."
 categoryLabel: "Optimization"
+tags:
+  - weight-space
+  - geometry
+  - interference
+  - efficiency
+buildsOn:
+  - attention-is-all-you-need
 keywords:
   - model merging
   - task arithmetic
@@ -36,7 +43,7 @@ Imagine combining a coding specialist with a summarization specialist. Tradition
 
 Averaging their weights seems tempting, yet doing so across two networks trained from independent random seeds collapses accuracy to chance. Permutation symmetry sends their hidden neurons into completely unrelated valleys of the loss landscape.
 
-Fine-tuning from a **shared pretrained foundation model $\theta_0$** changes everything. Two checkpoints that walk modest distances from the same trailhead typically remain connected through a low-loss region. We quantify that connectivity using the **loss barrier** along the straight segment between $\theta_A$ and $\theta_B$:
+Fine-tuning from a **shared pretrained foundation model $\theta_0$** changes everything. Two checkpoints that walk modest distances from the same trailhead typically stay inside the same locally convex basin. We quantify that connectivity using the **loss barrier** along the straight segment between $\theta_A$ and $\theta_B$:
 
 $$ label="Linear Mode Connectivity & Loss Barrier"
 \begin{aligned}
@@ -46,7 +53,7 @@ B(\theta_A, \theta_B) &= \max_{t \in [0, 1]} \Big[\, L\big(\theta(t)\big) - \big
 $$
 caption: $L(\theta)$ is the evaluation loss. When $B(\theta_A, \theta_B) \approx 0$, every point along the linear segment retains strong accuracy without hitting a high-loss ridge.
 
-Independent training produces a towering spike in $B$ near $t = 0.5$. Shared pretraining keeps $B \approx 0$; the midpoint can even have lower loss than both endpoints, although $B$ itself cannot be negative under this definition.
+Independent training produces a towering spike in $B$ near $t = 0.5$. Shared pretraining keeps $B \approx 0$ (and sometimes negative, meaning the midpoint actually beats both endpoints).
 
 ## 02. Model Soups & Why Averaging Cuts Variance {#model-soups}
 
@@ -65,7 +72,7 @@ $$ label="Variance Reduction by Weight Averaging"
 $$
 caption: Averaging adds zero bias while shrinking estimation variance by a factor of $K$.
 
-To first order in a Taylor expansion around $\bar{\theta}$, the weight-averaged model $f(x; \bar{\theta})$ also matches the prediction ensemble $\frac{1}{K}\sum_{i=1}^{K} f(x; \theta_i)$—explaining why Model Soups captures ensemble-like generalization at single-model cost.
+To first order in a Taylor expansion around $\bar{\theta}$, the weight-averaged model $f(x; \bar{\theta})$ matches the prediction ensemble $\frac{1}{K}\sum_{i=1}^{K} f(x; \theta_i)$. That is why Model Soups feels like an ensemble at single-model cost.
 
 ## 03. Task Arithmetic & Task Vectors {#task-arithmetic}
 
@@ -119,7 +126,7 @@ When combining three or more diverse specialists with plain Task Arithmetic, two
 1. **Redundant noise dilution**: Fine-tuning updates nearly every parameter slightly, so summing many deltas lets tiny irrelevant changes drown out decisive large updates.
 2. **Sign cancellation**: If task A shifts parameter $p$ by $+0.6$ and task B shifts it by $-0.5$, naive averaging collapses both signals to $+0.05$.
 
-**TIES-Merging (Trim, Elect Sign, Disjoint Merge)** resolves both conflicts in three exact steps:
+**TIES-Merging (Trim, Elect Sign, Disjoint Merge)** handles both conflicts in three steps:
 
 $$ label="TIES-Merging Equations"
 \begin{aligned}
@@ -139,7 +146,7 @@ Fig. 2 — Concrete TIES-Merging walkthrough for three task vectors ($\tau_1, \t
 
 ## 06. Why Dropping 90% Works: DARE Expectation & Variance {#dare}
 
-**DARE (Drop And REscale)** exploits a remarkable empirical observation: fine-tuned LLM deltas $\tau_i = \theta_i - \theta_0$ are overwhelmingly redundant. Zeroing out a large random fraction $p$ (often 80%–95%) and rescaling the survivors by $1 / (1 - p)$ before merging keeps performance intact while sharply reducing parameter overlap.
+**DARE (Drop And REscale)** leans on a slightly cheeky empirical finding: fine-tuned LLM deltas $\tau_i = \theta_i - \theta_0$ are surprisingly redundant. Zeroing out a random fraction $p$ (often 80%–95%) and rescaling survivors by $1 / (1 - p)$ before merging leaves performance largely intact while cutting parameter overlap.
 
 $$ label="DARE Drop & Rescale Operator"
 m_{i,p} \sim \operatorname{Bernoulli}(1 - p), \qquad
@@ -147,7 +154,7 @@ m_{i,p} \sim \operatorname{Bernoulli}(1 - p), \qquad
 $$
 caption: Mask $m_{i,p}$ equals $1$ with probability $1 - p$ and $0$ with probability $p$.
 
-Computing the exact mean and variance reveals both why DARE works and when it fails:
+Checking the mean and variance shows both why DARE works and when it blows up:
 
 $$ label="DARE Expectation & Variance"
 \begin{aligned}
@@ -155,7 +162,7 @@ $$ label="DARE Expectation & Variance"
 \operatorname{Var}\!\left[\tilde{\tau}_{i,p}\right] &= \frac{p}{1 - p}\,\tau_{i,p}^2
 \end{aligned}
 $$
-caption: The estimator is unbiased (mean equals $\tau_{i,p}$), yet variance scales by $p / (1 - p)$—so small fine-tuned deltas are essential.
+caption: The estimator is unbiased (mean equals $\tau_{i,p}$), yet variance scales by $p / (1 - p)$. Small fine-tuned deltas are what keep it tame.
 
 At $p = 0.9$, surviving entries scale by $10\times$ and variance grows by $9\times$. That stays harmless when $\tau_{i,p}$ is tiny (standard instruction fine-tuning), yet breaks rapidly if a checkpoint moved far from $\theta_0$ during heavy continued pretraining.
 
@@ -165,7 +172,7 @@ At $p = 0.9$, surviving entries scale by $10\times$ and variance grows by $9\tim
 | Task Arithmetic | $K \ge 2$ | $\theta_0 + \lambda \sum \tau_i$ / $\theta_0 - \lambda \tau_{\mathrm{bad}}$ | Skill fusion & forgetting | Interference grows with $K$ |
 | SLERP | 2 | Great-circle arc (angle $\Omega$) | Midpoint shrinkage $\cos(\Omega/2)$ | Pairwise (needs chaining for $K > 2$) |
 | TIES-Merging | $K \ge 2$ | Trim + Elect Sign + Disjoint | Noise dilution & sign conflict | Sensitive to density & $\lambda$ |
-| DARE | $K \ge 2$ | $\operatorname{Bernoulli}(1-p)$ + $\frac{1}{1-p}$ | Overlapping LLM deltas | Variance explodes if $\lvert\tau_i\rvert$ is large |
+| DARE | $K \ge 2$ | $\operatorname{Bernoulli}(1-p)$ + $\frac{1}{1-p}$ | Overlapping LLM deltas | Variance explodes if $|\tau_i|$ is large |
 caption: Mathematical comparison of major weight-space model merging methods.
 
 ## 07. Conclusion & Practical Failure Modes {#failure-modes}
@@ -175,7 +182,7 @@ The central lesson of Model Merging is crisp: **when checkpoints share an identi
 Merging breaks down predictably when those assumptions fail: mismatched architectures or base checkpoints destroy linear mode connectivity ($B \gg 0$), divergent tokenizers misalign embedding rows, and overly aggressive fine-tuning pushes checkpoints outside the shared basin.
 
 :::note From hand-tuned recipes to automated search
-Because scaling factor $\lambda$ and per-layer mix weights interact non-linearly across depth, newer methods like Evolutionary Model Merging search for optimal layer-wise blend ratios automatically against a small target benchmark—without ever computing gradients.
+Because scaling factor $\lambda$ and per-layer mix weights interact non-linearly across depth, newer methods like Evolutionary Model Merging search for layer-wise blend ratios automatically against a small target benchmark, without ever computing gradients.
 :::
 
 Rather than retraining from zero every time a new skill is needed, Model Merging turns fine-tuned models into composable building blocks we can edit mathematically.

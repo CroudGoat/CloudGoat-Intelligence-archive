@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ARTICLES, getArticleBySlug, getRecentArticles } from './data/articles';
 import {
   buildBm25Index,
   DEFAULT_BM25_PARAMS,
   searchBm25,
 } from './lib/bm25';
-import { parseBookmarkedIds, serializeBookmarkedIds, toggleBookmarkId } from './lib/bookmarks';
 import { UI_STRINGS } from './lib/i18n';
-import { parseRoute, routeToSearch, type AppRoute } from './lib/routing';
-import type { Bm25Params, Language, ViewMode } from './types/archive';
+import type { ArticleCategory, Bm25Params, Language, ViewMode } from './types/archive';
 import { SearchBox } from './components/SearchBox';
 import { Bm25ResultsView } from './components/Bm25ResultsView';
 import { ArticleListView } from './components/ArticleListView';
@@ -16,6 +14,7 @@ import { ArticleReaderView } from './components/ArticleReaderView';
 import { SalviaMark } from './components/SalviaMark';
 
 const BOOKMARKS_KEY = 'intelligence-archive-bookmarks-v1';
+const COMPLETED_KEY = 'intelligence-archive-completed-v1';
 const LANGUAGE_KEY = 'intelligence-archive-lang-v1';
 
 function loadInitialLanguage(): Language {
@@ -28,12 +27,18 @@ function loadInitialLanguage(): Language {
   return 'en';
 }
 
-function readStoredBookmarks(fallback?: Set<string>): Set<string> {
+function loadInitialIdSet(storageKey: string): Set<string> {
   try {
-    return parseBookmarkedIds(localStorage.getItem(BOOKMARKS_KEY));
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+    }
   } catch {
-    return new Set(fallback);
+    // ignore storage errors
   }
+  return new Set();
 }
 
 const DEFAULT_META = {
@@ -77,46 +82,21 @@ function upsertCanonical(href: string) {
   el.setAttribute('href', href);
 }
 
-function readLocationRoute(): AppRoute {
-  const route = parseRoute(window.location.search);
-  if (route.view === 'article' && !getArticleBySlug(route.slug)) {
-    return { view: 'home' };
-  }
-  return route;
-}
-
-function writeRouteToUrl(route: AppRoute, replace = false) {
-  const url = window.location.pathname + routeToSearch(route);
-  if (replace) {
-    window.history.replaceState(null, '', url);
-  } else {
-    window.history.pushState(null, '', url);
-  }
-}
-
 export default function App() {
   const [language, setLanguage] = useState<Language>(loadInitialLanguage);
-  const [initialRoute] = useState(readLocationRoute);
-  const [view, setView] = useState<ViewMode>(initialRoute.view);
-  const [activeSlug, setActiveSlug] = useState<string | null>(
-    initialRoute.view === 'article' ? initialRoute.slug : null
-  );
-  const [searchQuery, setSearchQuery] = useState(
-    initialRoute.view === 'search' ? initialRoute.query : ''
-  );
-  const [committedQuery, setCommittedQuery] = useState(
-    initialRoute.view === 'search' ? initialRoute.query : ''
-  );
-  const [resultQuery, setResultQuery] = useState(
-    initialRoute.view === 'search' ? initialRoute.query : ''
-  );
+  const [view, setView] = useState<ViewMode>('home');
+  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [committedQuery, setCommittedQuery] = useState('');
   const [bm25Params, setBm25Params] = useState<Bm25Params>(DEFAULT_BM25_PARAMS);
-  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => readStoredBookmarks());
-  const bm25IndexCache = useRef<Partial<Record<Language, ReturnType<typeof buildBm25Index>>>>(
-    {}
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() =>
+    loadInitialIdSet(BOOKMARKS_KEY)
   );
-  const mainRef = useRef<HTMLElement>(null);
-  const previousViewKeyRef = useRef<string | null>(null);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(() =>
+    loadInitialIdSet(COMPLETED_KEY)
+  );
+  const [selectedCategory, setSelectedCategory] = useState<'all' | ArticleCategory>('all');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   const strings = UI_STRINGS[language];
 
@@ -130,34 +110,28 @@ export default function App() {
   }, [language]);
 
   useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== BOOKMARKS_KEY) return;
-      setBookmarkedIds(parseBookmarkedIds(event.newValue));
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
-
-  const shouldBuildIndex = view === 'search' && resultQuery.trim().length > 0;
-  const bm25Index = useMemo(() => {
-    if (!shouldBuildIndex) return null;
-    const cache = bm25IndexCache.current;
-    if (!cache[language]) {
-      cache[language] = buildBm25Index(ARTICLES, language);
+    try {
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(Array.from(bookmarkedIds)));
+    } catch {
+      // ignore storage errors
     }
-    return cache[language];
-  }, [shouldBuildIndex, language]);
+  }, [bookmarkedIds]);
 
   useEffect(() => {
-    if (view !== 'search') return;
-    const timer = window.setTimeout(() => setResultQuery(searchQuery), 150);
-    return () => window.clearTimeout(timer);
-  }, [searchQuery, view]);
+    try {
+      localStorage.setItem(COMPLETED_KEY, JSON.stringify(Array.from(completedIds)));
+    } catch {
+      // ignore storage errors
+    }
+  }, [completedIds]);
+
+  const bm25Index = useMemo(() => buildBm25Index(ARTICLES, language), [language]);
 
   const searchResults = useMemo(() => {
-    if (!bm25Index || !resultQuery.trim()) return [];
-    return searchBm25(bm25Index, resultQuery, bm25Params);
-  }, [bm25Index, resultQuery, bm25Params]);
+    const activeQ = view === 'search' ? searchQuery : committedQuery;
+    if (!activeQ.trim()) return [];
+    return searchBm25(bm25Index, activeQ, bm25Params);
+  }, [bm25Index, searchQuery, committedQuery, view, bm25Params]);
 
   const recentArticles = useMemo(() => getRecentArticles(), []);
 
@@ -167,20 +141,29 @@ export default function App() {
   );
 
   const activeArticle = activeSlug ? getArticleBySlug(activeSlug) : undefined;
+  const navOrderArticles = useMemo(() => {
+    if (activeArticle && typeof activeArticle.seriesOrder === 'number') {
+      return recentArticles
+        .filter((a) => a.category === activeArticle.category && typeof a.seriesOrder === 'number')
+        .sort((a, b) => (a.seriesOrder ?? 999) - (b.seriesOrder ?? 999));
+    }
+    return recentArticles;
+  }, [activeArticle, recentArticles]);
+
   const activeArticleIndex = activeArticle
-    ? recentArticles.findIndex((a) => a.id === activeArticle.id)
+    ? navOrderArticles.findIndex((a) => a.id === activeArticle.id)
     : -1;
   const prevArticle =
-    activeArticleIndex > 0 ? recentArticles[activeArticleIndex - 1] : undefined;
+    activeArticleIndex > 0 ? navOrderArticles[activeArticleIndex - 1] : undefined;
   const nextArticle =
-    activeArticleIndex >= 0 && activeArticleIndex < recentArticles.length - 1
-      ? recentArticles[activeArticleIndex + 1]
+    activeArticleIndex >= 0 && activeArticleIndex < navOrderArticles.length - 1
+      ? navOrderArticles[activeArticleIndex + 1]
       : undefined;
 
   useEffect(() => {
     const base = DEFAULT_META[language];
     const origin = window.location.origin;
-    const url = origin + window.location.pathname + window.location.search;
+    const url = origin + window.location.pathname;
     const imageUrl = `${origin}/og-image.png`;
 
     let title: string = base.title;
@@ -228,62 +211,58 @@ export default function App() {
     upsertMeta('name', 'twitter:image', imageUrl);
   }, [view, activeArticle, language, committedQuery, strings.brand, strings.navRecent, strings.navBookmarks]);
 
-  useEffect(() => {
-    const viewKey = `${view}:${activeSlug ?? ''}`;
-    if (previousViewKeyRef.current !== null && previousViewKeyRef.current !== viewKey) {
-      mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-    }
-    previousViewKeyRef.current = viewKey;
-  }, [view, activeSlug]);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      const route = readLocationRoute();
-      const query = route.view === 'search' ? route.query : '';
-      setView(route.view);
-      setActiveSlug(route.view === 'article' ? route.slug : null);
-      setSearchQuery(query);
-      setCommittedQuery(query);
-      setResultQuery(query);
-      window.scrollTo({ top: 0 });
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
   const handleToggleBookmark = (id: string) => {
-    const next = toggleBookmarkId(readStoredBookmarks(bookmarkedIds), id);
-    setBookmarkedIds(next);
-    try {
-      localStorage.setItem(BOOKMARKS_KEY, serializeBookmarkedIds(next));
-    } catch {
-      // ignore storage errors
-    }
+    setBookmarkedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleComplete = (id: string) => {
+    setCompletedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   };
 
   const handleGoHome = () => {
-    writeRouteToUrl({ view: 'home' });
     setView('home');
     setActiveSlug(null);
     window.scrollTo({ top: 0 });
   };
 
   const handleOpenRecent = () => {
-    writeRouteToUrl({ view: 'recent' });
+    setSelectedTag(null);
+    setView('recent');
+    setActiveSlug(null);
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleSelectTag = (tagId: string) => {
+    setSelectedCategory('all');
+    setSelectedTag(tagId);
     setView('recent');
     setActiveSlug(null);
     window.scrollTo({ top: 0 });
   };
 
   const handleOpenBookmarks = () => {
-    writeRouteToUrl({ view: 'bookmarks' });
     setView('bookmarks');
     setActiveSlug(null);
     window.scrollTo({ top: 0 });
   };
 
   const handleOpenArticle = (slug: string) => {
-    writeRouteToUrl({ view: 'article', slug });
     setActiveSlug(slug);
     setView('article');
     window.scrollTo({ top: 0 });
@@ -292,14 +271,10 @@ export default function App() {
   const handleSearchSubmit = (rawQuery: string) => {
     const trimmed = rawQuery.trim();
     setSearchQuery(rawQuery);
-    setResultQuery(rawQuery);
     setCommittedQuery(trimmed);
-    setActiveSlug(null);
     if (!trimmed) {
-      writeRouteToUrl({ view: 'recent' });
       setView('recent');
     } else {
-      writeRouteToUrl({ view: 'search', query: trimmed });
       setView('search');
     }
     window.scrollTo({ top: 0 });
@@ -308,9 +283,7 @@ export default function App() {
   const handleSearchInputChange = (val: string) => {
     setSearchQuery(val);
     if (view === 'search') {
-      const trimmed = val.trim();
-      setCommittedQuery(trimmed);
-      writeRouteToUrl({ view: 'search', query: trimmed }, true);
+      setCommittedQuery(val.trim());
     }
   };
 
@@ -320,7 +293,7 @@ export default function App() {
         <>
           {/* Exact top-left coordinates on desktop from 1920x1080 reference: left 58px (3.02vw), y1=84px (7.5vh) */}
           <nav
-            aria-label={strings.primaryNavigationLabel}
+            aria-label="Primary navigation"
             className="fixed left-5 top-6 sm:left-[3.02vw] sm:top-[7.5vh] z-30 flex flex-col items-start gap-3.5 sm:gap-[4.74vh]"
           >
             <button
@@ -342,7 +315,7 @@ export default function App() {
           {/* Discreet language toggle placed quietly out of the focal composition */}
           <div
             role="group"
-            aria-label={strings.languageSwitcherLabel}
+            aria-label="Language switcher"
             className="fixed right-5 top-6 sm:right-[3.02vw] sm:top-[7.5vh] z-30 flex items-center gap-1.5 text-[12px] sm:text-[11px] leading-none select-none opacity-75 sm:opacity-35 hover:opacity-100 transition-opacity"
           >
             <button
@@ -369,7 +342,7 @@ export default function App() {
           </div>
         </>
       ) : (
-        <header className="sticky top-0 z-30 h-14 sm:h-16 px-4 sm:px-8 lg:px-10 bg-[#111111]/90 backdrop-blur-md border-b border-[var(--color-archive-line)] flex items-center justify-between gap-3 sm:gap-6">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 px-3.5 sm:px-8 lg:px-10 bg-[#111111]/90 backdrop-blur-md border-b border-[var(--color-archive-line)] flex items-center justify-between gap-2.5 sm:gap-6">
           <button
             type="button"
             onClick={handleGoHome}
@@ -380,7 +353,7 @@ export default function App() {
             <span className="hidden sm:inline">{strings.brand}</span>
           </button>
 
-          <nav aria-label={strings.primaryNavigationLabel} className="flex items-center gap-4 sm:gap-7">
+          <nav aria-label="Primary navigation" className="flex items-center gap-4 sm:gap-7">
             <button
               type="button"
               onClick={handleOpenRecent}
@@ -407,7 +380,7 @@ export default function App() {
 
           <div
             role="group"
-            aria-label={strings.languageSwitcherLabel}
+            aria-label="Language switcher"
             className="flex items-center gap-2 text-[12.5px] select-none shrink-0"
           >
             <button
@@ -440,12 +413,12 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main ref={mainRef} className="flex-1 flex flex-col">
+      <main className="flex-1 flex flex-col">
         {view === 'home' && (
           <section className="relative w-full min-h-[100dvh] flex flex-col items-center justify-center px-4 pt-24 pb-16 sm:[@media(min-height:560px)]:block sm:[@media(min-height:560px)]:p-0 overflow-hidden">
             {/* Search box top pinned at exact 48.70% of viewport height on desktop; safely centered on mobile/short viewports */}
             <div className="relative z-20 flex flex-col items-center w-full sm:w-auto sm:[@media(min-height:560px)]:absolute sm:[@media(min-height:560px)]:left-1/2 sm:[@media(min-height:560px)]:-translate-x-1/2 sm:[@media(min-height:560px)]:top-[48.70vh]">
-              <h1 tabIndex={-1} className="mb-6 sm:[@media(min-height:560px)]:mb-[clamp(20px,3.15vh,40px)] sm:[@media(min-height:560px)]:absolute sm:[@media(min-height:560px)]:bottom-full sm:[@media(min-height:560px)]:left-1/2 sm:[@media(min-height:560px)]:-translate-x-1/2 whitespace-nowrap text-[clamp(26px,6.8vw,34px)] sm:text-[clamp(28px,2.08vw,48px)] leading-[1.08] font-medium tracking-[-0.042em] text-white text-center select-none">
+              <h1 className="mb-6 sm:[@media(min-height:560px)]:mb-[clamp(20px,3.15vh,40px)] sm:[@media(min-height:560px)]:absolute sm:[@media(min-height:560px)]:bottom-full sm:[@media(min-height:560px)]:left-1/2 sm:[@media(min-height:560px)]:-translate-x-1/2 whitespace-nowrap text-[clamp(26px,6.8vw,34px)] sm:text-[clamp(28px,2.08vw,48px)] leading-[1.08] font-medium tracking-[-0.042em] text-white text-center select-none">
                 {strings.heroTitle}
               </h1>
 
@@ -465,11 +438,10 @@ export default function App() {
         {view === 'search' && (
           <Bm25ResultsView
             query={searchQuery}
-            resultQuery={resultQuery}
             onQueryChange={handleSearchInputChange}
             onSearchSubmit={handleSearchSubmit}
             results={searchResults}
-            avgDocLength={bm25Index?.avgDocLength ?? 0}
+            avgDocLength={bm25Index.avgDocLength}
             bm25Params={bm25Params}
             onParamsChange={setBm25Params}
             language={language}
@@ -487,8 +459,14 @@ export default function App() {
             language={language}
             strings={strings}
             bookmarkedIds={bookmarkedIds}
+            completedIds={completedIds}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
             onToggleBookmark={handleToggleBookmark}
+            onToggleComplete={handleToggleComplete}
             onOpenArticle={handleOpenArticle}
+            selectedTag={selectedTag}
+            onSelectTag={setSelectedTag}
           />
         )}
 
@@ -499,7 +477,9 @@ export default function App() {
             language={language}
             strings={strings}
             bookmarkedIds={bookmarkedIds}
+            completedIds={completedIds}
             onToggleBookmark={handleToggleBookmark}
+            onToggleComplete={handleToggleComplete}
             onOpenArticle={handleOpenArticle}
             onBrowseRecent={handleOpenRecent}
           />
@@ -508,13 +488,17 @@ export default function App() {
         {view === 'article' && activeArticle && (
           <ArticleReaderView
             article={activeArticle}
+            allArticles={recentArticles}
             prevArticle={prevArticle}
             nextArticle={nextArticle}
             language={language}
             strings={strings}
             isBookmarked={bookmarkedIds.has(activeArticle.id)}
+            isCompleted={completedIds.has(activeArticle.id)}
             onToggleBookmark={() => handleToggleBookmark(activeArticle.id)}
+            onToggleComplete={() => handleToggleComplete(activeArticle.id)}
             onOpenArticle={handleOpenArticle}
+            onSelectTag={handleSelectTag}
             onBackToRecent={handleOpenRecent}
           />
         )}

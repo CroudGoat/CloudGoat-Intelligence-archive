@@ -2,7 +2,16 @@ export type Language = 'en' | 'ja';
 
 export type ViewMode = 'home' | 'search' | 'recent' | 'bookmarks' | 'article';
 
-export type ArticleCategory = 'architecture' | 'optimization' | 'sequence-modeling';
+export type ArticleCategory =
+  | 'architecture'
+  | 'optimization'
+  | 'sequence-modeling'
+  | 'information-theory';
+
+export interface TagDefinition {
+  id: string;
+  labels: Record<Language, string>;
+}
 
 export type DiagramId =
   | 'attention-flow'
@@ -10,7 +19,14 @@ export type DiagramId =
   | 'model-merging'
   | 'ties-merging-steps'
   | 'h-net-pipeline'
-  | 'h-net-routing-smoothing';
+  | 'h-net-routing-smoothing'
+  | 'it-roadmap-flow'
+  | 'it-entropy-venn-dpi'
+  | 'it-kraft-arithmetic'
+  | 'it-ctw-bitsback'
+  | 'it-rate-distortion-curve'
+  | 'it-channel-coding-packing'
+  | 'it-variational-bounds';
 
 export type ContentBlock =
   | {
@@ -90,6 +106,10 @@ export interface Article {
   updatedAt: string;
   paperRef: string;
   authors: string;
+  seriesOrder?: number;
+  tags: string[];
+  buildsOn: string[];
+  related: string[];
   locales: Record<Language, ArticleLocale>;
 }
 

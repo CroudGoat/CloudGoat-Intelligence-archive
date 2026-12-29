@@ -7,9 +7,16 @@ updatedAt: 2026-12-23
 paperRef: "Vaswani et al. (2017) · arXiv:1706.03762"
 authors: "Ashish Vaswani, Noam Shazeer, Niki Parmar et al."
 title: "Attention Is All You Need"
-subtitle: "The Transformer architecture—complete with variance proofs, matrix shapes, positional rotations, and modern LLM upgrades."
-summary: "Before 2017, language models read text strictly one word at a time, which slowed GPU training and made long passages hard to remember. Attention Is All You Need replaced step-by-step recurrence with the Transformer, allowing every token to inspect every other token in parallel via self-attention. This guide walks through the full math—tensor dimensions, the √d_k variance proof, causal masking, Multi-Head scaling, sinusoidal rotation matrices, RoPE, and today’s LLM refinements."
+subtitle: "The Transformer architecture, with variance proofs, matrix shapes, positional rotations, and modern LLM upgrades."
+summary: "Before 2017, language models read text strictly one word at a time, which slowed GPU training and made long passages hard to remember. Attention Is All You Need replaced step-by-step recurrence with the Transformer, letting every token inspect every other token in parallel through self-attention. This guide walks through the full math: tensor dimensions, the √d_k variance proof, causal masking, Multi-Head scaling, sinusoidal rotation matrices, RoPE, and today’s LLM refinements."
 categoryLabel: "Architecture"
+tags:
+  - architecture
+  - self-attention
+  - positional-encoding
+  - geometry
+  - efficiency
+  - gradient-flow
 keywords:
   - attention is all you need
   - transformer
@@ -41,11 +48,11 @@ That setup created two severe bottlenecks:
 1. **Sequential bottleneck ($O(n)$ ops)**: Because step $t$ had to wait for step $t-1$, a 1,000-token sentence forced 1,000 serial steps, leaving thousands of GPU cores idle during training.
 2. **Long-range path bottleneck ($O(n)$ path length)**: Connecting two distant tokens meant pushing signals and gradients across $n$ sequential state updates, inviting compression loss and vanishing gradients.
 
-## 02. What Did the Transformer Propose—and Prove? {#scaled-dot-product}
+## 02. What Did the Transformer Change? {#scaled-dot-product}
 
-The Transformer dropped both recurrence and convolution entirely, pairing **self-attention** with position-wise feed-forward blocks. Instead of relaying information word by word, every token attends directly to every other token in $O(1)$ sequential operations and $O(1)$ path length.
+The Transformer dropped both recurrence and convolution, pairing **self-attention** with position-wise feed-forward blocks. Instead of passing notes down a bucket brigade word by word, every token looks across the whole sequence in $O(1)$ sequential steps and $O(1)$ path length.
 
-### Exact Scaled Dot-Product Attention & Matrix Dimensions
+### Scaled Dot-Product Attention & Matrix Dimensions
 Given query length $n$, key/value length $m$ ($m = n$ in self-attention), key dimension $d_k$, and value dimension $d_v$, we have $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{m \times d_k}$, and $V \in \mathbb{R}^{m \times d_v}$. Like matching a search query ($Q$) against book labels ($K$) to read a weighted blend of contents ($V$):
 
 $$ label="Scaled Dot-Product Attention with Causal Mask"
@@ -82,7 +89,7 @@ caption: Because each head uses $d_k = d_{\mathrm{model}} / h$, total FLOPs $h \
 Fig. 2 — Tensor flow through Multi-Head Attention: input $X$ ($[B, T, 512]$) is linearly projected with $W^Q$, $W^K$, and $W^V$, then split across 8 parallel heads of size $d_k = 64$. Each head masks future positions ($j > i$) with $-\infty$ in the $T \times T$ causal matrix, after which the heads are concatenated and projected through $W^O$ back to $[B, T, 512]$.
 :::
 
-Think of it as eight specialists reading the same passage through different lenses and combining their notes through $W^O$—at nearly identical compute cost to one broad pass.
+Think of it as eight specialists reading the same passage through different lenses and pooling their notes through $W^O$, at roughly the same compute cost as one broad pass.
 
 ## 04. Positional Encoding: The Rotation-Matrix Proof {#positional-encoding}
 
@@ -97,7 +104,7 @@ PE(\mathrm{pos}, 2i + 1) &= \cos(\omega_i \cdot \mathrm{pos})
 $$
 caption: Small indices $i$ oscillate rapidly to distinguish neighbors; large indices vary slowly across long contexts.
 
-Using standard angle-addition identities reveals why sine/cosine pairs are special—shifting forward by any fixed distance $k$ equals multiplying by a $2 \times 2$ rotation matrix independent of $\mathrm{pos}$:
+Using standard angle-addition identities reveals a neat trick behind sine and cosine pairs: shifting forward by any fixed distance $k$ equals multiplying by a $2 \times 2$ rotation matrix independent of $\mathrm{pos}$:
 
 $$ label="Relative Offset k as a Linear Rotation"
 \begin{bmatrix}
@@ -114,9 +121,9 @@ $$ label="Relative Offset k as a Linear Rotation"
 \cos(\omega_i \mathrm{pos})
 \end{bmatrix}
 $$
-caption: Because the rotation matrix depends only on offset $k$, downstream linear projections can inspect relative distances directly.
+caption: Because the rotation matrix depends only on offset $k$, downstream linear projections can read relative distances off it.
 
-Modern LLMs push this geometry one step further with **RoPE (Rotary Position Embedding)**. Instead of adding encodings to embeddings, RoPE rotates queries at position $m$ and keys at position $n$ directly via $R_\theta(m)$ and $R_\theta(n)$. Inside the dot product, $R_\theta(m)^{\top} R_\theta(n) = R_\theta(n - m)$, making attention logits depend intrinsically on relative distance $n - m$.
+Modern LLMs push this geometry one step further with **RoPE (Rotary Position Embedding)**. Instead of adding encodings to embeddings, RoPE rotates queries at position $m$ and keys at position $n$ by $R_\theta(m)$ and $R_\theta(n)$. Inside the dot product, $R_\theta(m)^{\top} R_\theta(n) = R_\theta(n - m)$, so attention logits depend intrinsically on the gap $n - m$.
 
 ## 05. Block Structure, Norms, FFNs & Complexity {#complexity-comparison}
 
@@ -130,7 +137,7 @@ $$ label="2017 Post-Norm vs Modern Pre-Norm & SwiGLU"
 \text{SwiGLU (Modern):} \quad \operatorname{SwiGLU}(x) &= \big(\operatorname{Swish}(x W_{\mathrm{gate}}) \odot (x W_{\mathrm{up}})\big)\, W_{\mathrm{down}}
 \end{aligned}
 $$
-caption: Pre-Norm leaves an unobstructed residual highway for gradients, dramatically improving stability in very deep stacks.
+caption: Pre-Norm leaves an unobstructed residual highway for gradients, making very deep stacks far steadier to train.
 
 Comparing layer families across sequence length $n$, hidden dimension $d$, and kernel width $k$ shows why Transformers dominated scale:
 
@@ -144,7 +151,7 @@ caption: Per-layer complexity comparison from Vaswani et al. (2017).
 
 ## 06. Conclusion & How the Blueprint Evolved {#modern-refinements}
 
-Though originally built for machine translation as an Encoder-Decoder stack, *Attention Is All You Need* proved a lasting architectural thesis: **trading sequential recurrence for parallelizable self-attention lets massive datasets and compute convert directly into capability.**
+Though originally built for machine translation as an Encoder-Decoder stack, *Attention Is All You Need* made a lasting bet: **trading sequential recurrence for parallel self-attention lets more data and compute translate smoothly into capability.**
 
 Today’s frontier LLMs keep that 2017 core intact while refining its bottlenecks:
 

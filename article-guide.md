@@ -107,6 +107,13 @@ title: "記事タイトル"
 subtitle: "一覧に表示される1行の副題（です・ます調、または簡潔な要約）。"
 summary: "事前知識がなくても全体像がつかめる2〜4文の要約。何が問題で、何を提案し、どう良くなるのかを書きます。"
 categoryLabel: "アーキテクチャ"
+tags:
+  - architecture
+  - geometry
+  - efficiency
+buildsOn:
+  - attention-is-all-you-need
+related: []
 keywords:
   - 英語名
   - 日本語キーワード
@@ -119,10 +126,32 @@ references:
 ```
 
 ### 各項目のルール
-- `category`: 次のいずれかを指定します。
+- `category`: 次のいずれかを指定します（1記事につき1つの主分類）。
   - `architecture`（アーキテクチャ）
   - `optimization`（最適化）
   - `sequence-modeling`（系列モデリング）
+  - `information-theory`（情報理論）
+- `seriesOrder`: 連載・体系教材の並び順を指定する任意の整数（例: `0`, `1`, `2`）。`information-theory` タブ表示時と前後の記事ナビゲーションで昇順に並びます。
+- `tags`: **タグ絞り込み**と**関連記事表示**・**検索（BM25）**に使われる共通概念タグです。目安は 3〜7 個。原則として `src/data/tags.ts` に登録されている正規ID（英小文字ハイフン区切り）から選び、増やしすぎないようにします。
+  - `architecture`（アーキテクチャ）
+  - `self-attention`（自己注意）
+  - `positional-encoding`（位置表現）
+  - `geometry`（ベクトル幾何）
+  - `efficiency`（効率化）
+  - `gradient-flow`（勾配伝播）
+  - `weight-space`（重み空間）
+  - `interference`（干渉解消）
+  - `tokenizer-free`（トークナイザーレス）
+  - `hierarchy`（階層構造）
+  - `multilingual`（多言語）
+  - `entropy`（エントロピー）
+  - `coding`（符号化・圧縮）
+  - `divergence`（ダイバージェンス）
+  - `rate-distortion`（レート歪み）
+  - `statistical-inference`（統計・大偏差）
+  - 新しい概念タグを追加するときは、`src/data/tags.ts` の `TAG_REGISTRY` に日英ラベルを追記してください。
+- `buildsOn`: この論文・手法が直接の前提・土台としている既存記事の `slug` 配列です。記事末尾の「この理論の土台／この理論を発展させた記事（自動逆引き）」に反映されます。
+- `related`: 系統関係ではないものの比較・併読したい記事の `slug` 配列です（任意）。
 - `keywords`: サイト内検索（BM25）の精度を上げるため、日本語表記・英語表記・略語・言い換え表現をバランスよく入れます（目安 8〜15 個）。
 - `references`: `著者 | 年 | 論文タイトル | 掲載先 | arXivID（任意）` の形式で `|` 区切りにします。
 - `readTime`: 画面上では表示していないため、省略して構いません（記述してもエラーにはなりません）。
@@ -173,7 +202,14 @@ caption: 各記号・次元・条件（例: $Q \in \mathbb{R}^{n \times d_k}$）
   - `ties-merging-steps` — TIES-Merging（Trim / Elect Sign / Disjoint Merge）の3段階図解
   - `h-net-pipeline` — H-Net の階層型動的チャンキング全体パイプライン
   - `h-net-routing-smoothing` — ルーティング境界判定と EMA スムージングの詳細図解
-- 新しい図解が必要な場合は、`src/types/archive.ts` の `DiagramId`、`src/components/ArchitectureDiagrams.tsx`、および `src/lib/markdownParser.ts` の `VALID_DIAGRAMS` に追加します。
+  - `it-roadmap-flow` — 情報理論改訂ロードマップ（第00部〜第06部）
+  - `it-entropy-venn-dpi` — I-図・データ処理不等式・KL非対称性
+  - `it-kraft-arithmetic` — Kraft接頭辞二分木と算術符号の区間分割
+  - `it-ctw-bitsback` — CTW再帰的ベイズ混合とBits-Back循環ループ
+  - `it-rate-distortion-curve` — レート歪み関数 $R(D)$ と水配分（water-filling）
+  - `it-channel-coding-packing` — 通信路符号化パイプラインと典型集合の球詰め込み
+  - `it-variational-bounds` — DV / InfoNCEの $\log K$ 天井とFisher情報量の曲率
+- 新しい図解が必要な場合は、`src/types/archive.ts` の `DiagramId`、`src/components/ArchitectureDiagrams.tsx`（または `InformationTheoryDiagrams.tsx`）、および `src/lib/markdownParser.ts` の `VALID_DIAGRAMS` に追加します。
 
 ### 注記ブロック（補足・たとえ話・導出メモ）
 ```markdown
@@ -211,6 +247,11 @@ title: "記事タイトル"
 subtitle: "一言でわかるこの記事のテーマです。"
 summary: "事前知識がなくてもわかる要約を2〜4文で書きます。従来の課題、提案内容、改善ポイントを専門用語に頼りすぎずにまとめます。"
 categoryLabel: "アーキテクチャ"
+tags:
+  - architecture
+  - geometry
+buildsOn: []
+related: []
 keywords:
   - your-topic
   - 日本語キーワード
@@ -274,5 +315,6 @@ caption: 従来手法と提案手法の比較です。
 - [ ] 全体が **敬語（です・ます調）** で統一されているか。
 - [ ] 問いかけやたとえ話など、**人間味のある語り口** が自然に入っているか。
 - [ ] フロントマターの `id` / `slug` がフォルダ名と一致し、`category` が有効値か。
+- [ ] `tags` を正規IDから 3〜7 個選び、前提記事がある場合は `buildsOn` を記入したか。
 - [ ] 検索で見つかりやすい `keywords`（日英・略語）を入れたか。
 - [ ] 生のHTMLを使わず、対応しているMarkdown記法だけで書かれているか。

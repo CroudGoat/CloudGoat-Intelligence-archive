@@ -16,6 +16,10 @@ export interface ParsedMarkdownArticle {
     updatedAt: string;
     paperRef: string;
     authors: string;
+    seriesOrder?: number;
+    tags: string[];
+    buildsOn: string[];
+    related: string[];
   };
   locale: ArticleLocale;
 }
@@ -24,6 +28,7 @@ const VALID_CATEGORIES = new Set<ArticleCategory>([
   'architecture',
   'optimization',
   'sequence-modeling',
+  'information-theory',
 ]);
 
 const VALID_DIAGRAMS = new Set<DiagramId>([
@@ -33,6 +38,13 @@ const VALID_DIAGRAMS = new Set<DiagramId>([
   'ties-merging-steps',
   'h-net-pipeline',
   'h-net-routing-smoothing',
+  'it-roadmap-flow',
+  'it-entropy-venn-dpi',
+  'it-kraft-arithmetic',
+  'it-ctw-bitsback',
+  'it-rate-distortion-curve',
+  'it-channel-coding-packing',
+  'it-variational-bounds',
 ]);
 
 /**
@@ -601,6 +613,10 @@ export function parseArticleMarkdown(
     .map(parseReferenceLine)
     .filter((r): r is ArticleReference => r !== null);
 
+  const rawOrder = str('seriesOrder', '').trim();
+  const parsedOrder = rawOrder !== '' ? Number(rawOrder) : NaN;
+  const seriesOrder = Number.isFinite(parsedOrder) ? parsedOrder : undefined;
+
   return {
     meta: {
       id: str('id', fallbackSlug),
@@ -610,6 +626,10 @@ export function parseArticleMarkdown(
       updatedAt: str('updatedAt', str('publishedAt', '')),
       paperRef: str('paperRef', ''),
       authors: str('authors', ''),
+      seriesOrder,
+      tags: strList('tags').map((t) => t.trim().toLowerCase()).filter(Boolean),
+      buildsOn: strList('buildsOn').map((s) => s.trim()).filter(Boolean),
+      related: strList('related').map((s) => s.trim()).filter(Boolean),
     },
     locale: {
       title: str('title', fallbackSlug),

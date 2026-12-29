@@ -7,6 +7,7 @@ import type {
   Language,
 } from '../types/archive';
 import { stripInlineMarkdown, stripTexToPlain } from './markdownParser';
+import { getTagLabel } from '../data/tags';
 
 export const DEFAULT_BM25_PARAMS: Bm25Params = {
   k1: 1.5,
@@ -265,13 +266,23 @@ export function buildBm25Index(articles: Article[], language: Language): Bm25Ind
     rawLength += addWeightedTokens(termFreqs, loc.subtitle, 2.0);
     rawLength += addWeightedTokens(termFreqs, loc.summary, 2.0);
     rawLength += addWeightedTokens(termFreqs, loc.keywords.join(' '), 2.5);
+    rawLength += addWeightedTokens(
+      termFreqs,
+      article.tags.map((t) => getTagLabel(t, language)).join(' '),
+      2.2
+    );
     rawLength += addWeightedTokens(termFreqs, loc.categoryLabel, 1.5);
     rawLength += addWeightedTokens(termFreqs, article.authors, 1.2);
     rawLength += addWeightedTokens(termFreqs, article.paperRef, 1.2);
 
-    // Cross-lingual bridge for title/keywords so searching "Model Merging" in JP mode works naturally
+    // Cross-lingual bridge for title/keywords/tags so searching in either language works naturally
     addWeightedTokens(termFreqs, alt.title, 1.5);
     addWeightedTokens(termFreqs, alt.keywords.join(' '), 1.4);
+    addWeightedTokens(
+      termFreqs,
+      article.tags.map((t) => getTagLabel(t, otherLang)).join(' '),
+      1.6
+    );
 
     passages.push({
       heading: loc.title,

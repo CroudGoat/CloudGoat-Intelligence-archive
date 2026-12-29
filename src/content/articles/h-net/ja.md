@@ -10,6 +10,16 @@ title: "H-Net"
 subtitle: "文章を区切るルールを人間が決めるのをやめ、生データから意味の切れ目まで一緒に学習する階層型モデルです。"
 summary: "現在の多くのAIは、文章を読む前に「トークナイザー」という固定ルールで文字を切り刻みます。しかしその方式では、英語以外の言語で非効率になりやすかったり、誤字ひとつで処理が崩れたりと課題が残っていました。H-Netは、その下ごしらえをなくし、生データから意味の切れ目を自動で学び取る仕組みを提案しています。この記事では、コサイン類似度による境界判定、勾配を通すためのスムージング、そして圧縮崩壊を防ぐRatio Lossの正確な数式と仕組みまで丁寧に解きほぐします。"
 categoryLabel: "系列モデリング"
+tags:
+  - architecture
+  - tokenizer-free
+  - hierarchy
+  - multilingual
+  - geometry
+  - gradient-flow
+  - efficiency
+buildsOn:
+  - attention-is-all-you-need
 keywords:
   - h-net
   - 動的チャンキング

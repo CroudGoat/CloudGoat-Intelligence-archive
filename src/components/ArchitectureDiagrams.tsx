@@ -1,4 +1,8 @@
 import type { DiagramId, Language } from '../types/archive';
+import {
+  InformationTheoryDiagram,
+  isInformationTheoryDiagram,
+} from './InformationTheoryDiagrams';
 
 interface ArchitectureDiagramProps {
   id: DiagramId;
@@ -6,6 +10,10 @@ interface ArchitectureDiagramProps {
 }
 
 export function ArchitectureDiagram({ id, language }: ArchitectureDiagramProps) {
+  if (isInformationTheoryDiagram(id)) {
+    return <InformationTheoryDiagram id={id} language={language} />;
+  }
+
   if (id === 'attention-flow') {
     return (
       <svg
