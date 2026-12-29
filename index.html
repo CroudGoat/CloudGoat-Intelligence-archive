@@ -10,9 +10,11 @@
     />
     <meta name="theme-color" content="#111111" />
     <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="canonical" href="https://__SITE_URL__/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="https://__SITE_URL__/sitemap.xml" />
 
     <!-- Open Graph Protocol (OGP) -->
     <meta property="og:type" content="website" />
@@ -34,6 +36,8 @@
 
     <!-- X (Twitter) Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:domain" content="__SITE_DOMAIN__" />
+    <meta name="twitter:url" content="https://__SITE_URL__/" />
     <meta name="twitter:title" content="Intelligence archive – AI, ML &amp; LLM Knowledge Archive" />
     <meta
       name="twitter:description"
@@ -46,11 +50,37 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Intelligence archive",
-        "url": "https://__SITE_URL__/",
-        "description": "Explore clear, bilingual technical monographs on AI, ML, and LLM research with fast client-side BM25 search inside Intelligence archive.",
-        "inLanguage": ["en", "ja"]
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://__SITE_URL__/#organization",
+            "name": "Intelligence archive",
+            "url": "https://__SITE_URL__/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://__SITE_URL__/og-image.png",
+              "width": 1200,
+              "height": 630
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://__SITE_URL__/#website",
+            "name": "Intelligence archive",
+            "alternateName": "Intelligence archive – AI・ML・LLM ナレッジアーカイブ",
+            "url": "https://__SITE_URL__/",
+            "description": "Explore clear, bilingual technical monographs on AI, ML, and LLM research with fast client-side BM25 search inside Intelligence archive.",
+            "inLanguage": ["en", "ja"],
+            "publisher": {
+              "@id": "https://__SITE_URL__/#organization"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://__SITE_URL__/?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
       }
     </script>
 
@@ -63,6 +93,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:680px;margin:48px auto;padding:0 24px;color:#f0efe9;background:#111111;font-family:sans-serif;line-height:1.7">
+        <h1>Intelligence archive</h1>
+        <p>A bilingual (English / Japanese) knowledge archive covering Transformers, model merging, dynamic chunking, and a seven-part Information Theory monograph series with client-side BM25 search.</p>
+        <p>AI・機械学習・LLMの数理と発想を日英バイリンガルで解説するナレッジアーカイブです。Transformer・モデルマージ・動的チャンキング・情報理論シリーズ（全7部）を収録しています。</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

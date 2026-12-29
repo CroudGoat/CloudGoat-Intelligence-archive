@@ -23,12 +23,12 @@ CI (`.github/workflows/ci.yml`) runs the type-check, tests and production build 
 
 ## Production build
 
-Set `VITE_SITE_URL` to the deployment origin (including any base path, without a trailing slash) so the generated HTML has absolute canonical, Open Graph and JSON-LD URLs:
+`VITE_SITE_URL` defaults to `https://intelligence-archive.cld.f5.si`, so canonical, Open Graph, X Card, JSON-LD, `robots.txt`, and `sitemap.xml` URLs are always emitted as absolute URLs. Override it when deploying to a different origin (including any base path, without a trailing slash):
 
 ```sh
 VITE_SITE_URL=https://example.com bun run build
 ```
 
-Without this variable those static tags are emitted as relative URLs. The app then updates metadata at runtime from the current page. Views are encoded in the query string (`?view=recent`, `?view=bookmarks`, `?q=...`, `?article=<slug>`), so hosts need no SPA rewrite rules.
+The build also emits `dist/robots.txt` and `dist/sitemap.xml` from the article frontmatter. The app then updates per-page metadata and `TechArticle` JSON-LD at runtime. Views are encoded in the query string (`?view=recent`, `?view=bookmarks`, `?q=...`, `?article=<slug>`), so hosts need no SPA rewrite rules.
 
 Article Markdown lives in `src/content/articles/<slug>/{en,ja}.md`. The authoring format is documented in [article-guide.md](article-guide.md).

@@ -82,6 +82,21 @@ function upsertCanonical(href: string) {
   el.setAttribute('href', href);
 }
 
+function upsertJsonLd(id: string, data: Record<string, unknown>) {
+  let el = document.head.querySelector<HTMLScriptElement>(`script#${id}`);
+  if (!el) {
+    el = document.createElement('script');
+    el.id = id;
+    el.type = 'application/ld+json';
+    document.head.appendChild(el);
+  }
+  el.textContent = JSON.stringify(data);
+}
+
+function removeJsonLd(id: string) {
+  document.head.querySelector(`script#${id}`)?.remove();
+}
+
 export default function App() {
   const [language, setLanguage] = useState<Language>(loadInitialLanguage);
   const [view, setView] = useState<ViewMode>('home');
@@ -163,38 +178,72 @@ export default function App() {
   useEffect(() => {
     const base = DEFAULT_META[language];
     const origin = window.location.origin;
-    const url = origin + window.location.pathname;
+    const baseUrl = origin + window.location.pathname;
     const imageUrl = `${origin}/og-image.png`;
 
+    let url = baseUrl;
     let title: string = base.title;
     let description: string = base.description;
     let ogType: 'website' | 'article' = 'website';
+    let imageAlt = `${strings.brand} — ${title}`;
+    let robotsContent = 'index, follow, max-image-preview:large, max-snippet:-1';
 
     if (view === 'article' && activeArticle) {
       const loc = activeArticle.locales[language];
+      url = `${baseUrl}?article=${encodeURIComponent(activeArticle.slug)}`;
       title = `${loc.title} – ${strings.brand}`;
       description = (loc.summary || loc.subtitle || base.description).slice(0, 160);
       ogType = 'article';
+      imageAlt = loc.title;
       if (activeArticle.publishedAt) {
         upsertMeta('property', 'article:published_time', activeArticle.publishedAt);
       }
       if (activeArticle.updatedAt) {
         upsertMeta('property', 'article:modified_time', activeArticle.updatedAt);
       }
+      upsertJsonLd('article-jsonld', {
+        '@context': 'https://schema.org',
+        '@type': 'TechArticle',
+        headline: loc.title,
+        description,
+        inLanguage: language,
+        datePublished: activeArticle.publishedAt,
+        dateModified: activeArticle.updatedAt,
+        url,
+        mainEntityOfPage: url,
+        image: imageUrl,
+        keywords: loc.keywords.join(', '),
+        author: {
+          '@type': 'Person',
+          name: activeArticle.authors,
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: strings.brand,
+          url: baseUrl,
+        },
+      });
     } else {
       removeMeta('property', 'article:published_time');
       removeMeta('property', 'article:modified_time');
+      removeJsonLd('article-jsonld');
       if (view === 'recent') {
+        url = `${baseUrl}?view=recent`;
         title = `${strings.navRecent} – ${strings.brand}`;
       } else if (view === 'bookmarks') {
         title = `${strings.navBookmarks} – ${strings.brand}`;
-      } else if (view === 'search' && committedQuery.trim()) {
-        title = `“${committedQuery.trim()}” – ${strings.brand}`;
+        robotsContent = 'noindex, follow';
+      } else if (view === 'search') {
+        robotsContent = 'noindex, follow';
+        if (committedQuery.trim()) {
+          title = `“${committedQuery.trim()}” – ${strings.brand}`;
+        }
       }
     }
 
     document.title = title;
     upsertCanonical(url);
+    upsertMeta('name', 'robots', robotsContent);
     upsertMeta('name', 'description', description);
     upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:site_name', strings.brand);
@@ -205,10 +254,14 @@ export default function App() {
     upsertMeta('property', 'og:locale:alternate', base.altLocale);
     upsertMeta('property', 'og:image', imageUrl);
     upsertMeta('property', 'og:image:secure_url', imageUrl);
+    upsertMeta('property', 'og:image:alt', imageAlt);
     upsertMeta('name', 'twitter:card', 'summary_large_image');
+    upsertMeta('name', 'twitter:domain', window.location.host);
+    upsertMeta('name', 'twitter:url', url);
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
     upsertMeta('name', 'twitter:image', imageUrl);
+    upsertMeta('name', 'twitter:image:alt', imageAlt);
   }, [view, activeArticle, language, committedQuery, strings.brand, strings.navRecent, strings.navBookmarks]);
 
   const handleToggleBookmark = (id: string) => {
